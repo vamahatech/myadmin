@@ -11,7 +11,7 @@ Fixes and enhancements to **features the console already has**. New features go 
 
 | # | Improvement | Why | Priority |
 |---|---|---|---|
-| D1 | **Add a production environment.** There's only `environment.ts`, with `localhost` API URLs and no `fileReplacements`, so a production build would call localhost. Add `environment.prod.ts` with the real URLs (vamaha-backend is `https://api.vamaha.tech/api`; Verdiq and RenewLoop to confirm), and switch it in `angular.json` | The console can't be deployed as-is | **P1** |
+| D1 | **Add a production environment.** There's only `environment.ts`, with `localhost` API URLs and no `fileReplacements`, so a production build would call localhost. Add `environment.prod.ts` with the real URLs (vamaha-backend is `https://api.vamaha.in/api`; Verdiq and RenewLoop to confirm), and switch it in `angular.json` | The console can't be deployed as-is | **P1** |
 | D2 | Remove `scripts/inject-verdiq-env.js` (the `prebuild` hook) now that no secrets go in the bundle | Less confusion, faster builds | P3 |
 | D3 | Preview deploys per pull request (Vercel), with the e2e suite run against them | See a change before it ships | P3 |
 
