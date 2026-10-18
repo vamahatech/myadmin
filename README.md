@@ -1,4 +1,9 @@
-# VamahaWww
+# VamahaWww (myadmin)
+
+The studio admin console: one sign-in for every Vamaha app (Angular 21).
+
+> **Docs:** [what it does](docs/FEATURES.md) · [improvements](docs/IMPROVEMENTS.md) ·
+> [backlog](docs/BACKLOG.md) · [all docs](docs/README.md)
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.9.
 
