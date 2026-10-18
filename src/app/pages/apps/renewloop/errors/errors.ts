@@ -15,6 +15,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import { Modal } from '../../../../shared/components/modal/modal';
 import { PermissionService } from '../../../../core/services/permission.service';
+import { queryParamOr } from '../../../../shared/utils/route-params';
 
 type StatusFilter = ErrorStatus | 'open' | '';
 
@@ -38,7 +39,9 @@ export class RenewloopErrors {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
-  readonly status = signal<StatusFilter>('open');
+  readonly status = signal<StatusFilter>(
+    queryParamOr<StatusFilter>('status', ['open', '', 'new', 'investigating', 'resolved', 'ignored'], 'open'),
+  );
   readonly source = signal<ErrorSource | ''>('');
   readonly kind = signal<ErrorKind | ''>('');
   currentPage = 1;

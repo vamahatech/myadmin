@@ -15,6 +15,9 @@ export interface AppTile {
   /** Where native crashes/ANRs live (Play Console Android vitals, Crashlytics…);
    *  linked from the app's Errors page. See docs/standards/monitoring-standard.md. */
   crashConsoleUrl?: string;
+  /** Sidebar modules, in order. The single source for the sidebar, command palette,
+   *  module guard and the admin access editor. */
+  nav: AppNavItem[];
 }
 
 export const APP_REGISTRY: AppTile[] = [
@@ -26,6 +29,10 @@ export const APP_REGISTRY: AppTile[] = [
     route: '/apps/vamaha',
     tagline: 'Articles and push notifications for the site and app.',
     authMode: 'shell',
+    nav: [
+      { label: 'Articles', icon: 'file-text', path: '', module: 'articles', activePrefixes: ['articles'] },
+      { label: 'Push notifications', icon: 'bell', path: 'push' },
+    ],
   },
   {
     id: 'emi-planner',
@@ -35,6 +42,11 @@ export const APP_REGISTRY: AppTile[] = [
     route: '/apps/emi-planner/analytics',
     tagline: 'Usage analytics for the loan calculator.',
     authMode: 'shell',
+    nav: [
+      { label: 'Analytics', icon: 'bar-chart', path: 'analytics' },
+      { label: 'Push & retention', icon: 'bell', path: 'push' },
+      { label: 'Feedback', icon: 'message', path: 'feedback' },
+    ],
   },
   {
     id: 'verdiq',
@@ -44,6 +56,21 @@ export const APP_REGISTRY: AppTile[] = [
     route: '/apps/verdiq',
     tagline: 'Child food safety verdicts, products, and moderation.',
     authMode: 'service-credential',
+    nav: [
+      { label: 'Overview', icon: 'layout', path: 'overview', group: 'Insights' },
+      { label: 'Coverage & gaps', icon: 'target', path: 'coverage', group: 'Insights' },
+      { label: 'Analytics', icon: 'trending-up', path: 'analytics', group: 'Insights' },
+      { label: 'Products', icon: 'package', path: 'products', group: 'Catalog' },
+      { label: 'Additives (INS)', icon: 'flask', path: 'additives', group: 'Catalog' },
+      { label: 'Double standards', icon: 'globe', path: 'double-standards', group: 'Catalog' },
+      { label: 'Alternatives', icon: 'repeat', path: 'alternatives', group: 'Catalog' },
+      { label: 'Verdict review', icon: 'scale', path: 'verdicts', group: 'Moderation' },
+      { label: 'Submissions', icon: 'inbox', path: 'submissions', group: 'Moderation' },
+      { label: 'Reports', icon: 'flag', path: 'reports', group: 'Moderation' },
+      { label: 'Feedback', icon: 'message', path: 'feedback', group: 'Moderation' },
+      { label: 'Ingest review', icon: 'cart', path: 'ingest', group: 'Moderation' },
+      { label: 'Users & testers', icon: 'users', path: 'users', group: 'Admin' },
+    ],
   },
   {
     id: 'renewloop',
@@ -54,6 +81,13 @@ export const APP_REGISTRY: AppTile[] = [
     tagline: 'Subscription renewals: user accounts and push notifications.',
     authMode: 'service-credential',
     crashConsoleUrl: 'https://play.google.com/console/',
+    nav: [
+      { label: 'Users', icon: 'users', path: 'users' },
+      { label: 'Activity', icon: 'activity', path: 'activity' },
+      { label: 'Feedback', icon: 'message', path: 'feedback' },
+      { label: 'Errors', icon: 'alert-triangle', path: 'errors' },
+      { label: 'Notifications', icon: 'bell', path: 'notifications' },
+    ],
   },
 ];
 
@@ -73,6 +107,16 @@ export interface AppNavItem {
   /** Optional sidebar section label. Consecutive items with the same group
    *  render under one heading; apps with few items can omit it. */
   group?: string;
+}
+
+/** Base route of an app's section, e.g. '/apps/verdiq'. */
+export function appBase(id: string): string {
+  return `/apps/${id}`;
+}
+
+/** Sidebar modules of an app (empty for an unknown id). */
+export function appNav(id: string): AppNavItem[] {
+  return findApp(id)?.nav ?? [];
 }
 
 export function findApp(id: string | undefined): AppTile | undefined {

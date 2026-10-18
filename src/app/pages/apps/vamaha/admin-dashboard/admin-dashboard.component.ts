@@ -10,6 +10,7 @@ import { IconComponent } from '../../../../shared/components/icon/icon.component
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { PermissionService } from '../../../../core/services/permission.service';
+import { queryParamOr } from '../../../../shared/utils/route-params';
 
 type StatusFilter = 'ALL' | Article['status'];
 
@@ -30,7 +31,9 @@ export class AdminDashboardComponent implements OnInit {
   readonly loading = signal(true);
   readonly loadError = signal('');
 
-  readonly status = signal<StatusFilter>('ALL');
+  readonly status = signal<StatusFilter>(
+    queryParamOr<StatusFilter>('status', ['ALL', 'PUBLISHED', 'DRAFT', 'IN_REVIEW'], 'ALL'),
+  );
   readonly query = signal('');
 
   readonly counts = computed(() => {

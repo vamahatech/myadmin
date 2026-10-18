@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { appNav } from './core/models/app-registry.model';
 import { authGuard } from './core/guards/auth.guard';
 import { verdiqSessionGuard } from './core/guards/verdiq-session.guard';
 import { renewloopSessionGuard } from './core/guards/renewloop-session.guard';
@@ -57,10 +58,7 @@ export const routes: Routes = [
     data: {
       appId: 'vamaha',
       appName: 'Vamaha',
-      navItems: [
-        { label: 'Articles', icon: 'file-text', path: '', module: 'articles', activePrefixes: ['articles'] },
-        { label: 'Push notifications', icon: 'bell', path: 'push' },
-      ],
+      navItems: appNav('vamaha'),
     },
     children: [
       {
@@ -106,11 +104,7 @@ export const routes: Routes = [
     data: {
       appId: 'emi-planner',
       appName: 'EMI Planner',
-      navItems: [
-        { label: 'Analytics', icon: 'bar-chart', path: 'analytics' },
-        { label: 'Push & retention', icon: 'bell', path: 'push' },
-        { label: 'Feedback', icon: 'message', path: 'feedback' },
-      ],
+      navItems: appNav('emi-planner'),
     },
     children: [
       {
@@ -153,21 +147,7 @@ export const routes: Routes = [
       appId: 'verdiq',
       appName: 'Verdiq',
       contentClass: 'verdiq-app',
-      navItems: [
-        { label: 'Overview', icon: 'layout', path: 'overview', group: 'Insights' },
-        { label: 'Coverage & gaps', icon: 'target', path: 'coverage', group: 'Insights' },
-        { label: 'Analytics', icon: 'trending-up', path: 'analytics', group: 'Insights' },
-        { label: 'Products', icon: 'package', path: 'products', group: 'Catalog' },
-        { label: 'Additives (INS)', icon: 'flask', path: 'additives', group: 'Catalog' },
-        { label: 'Double standards', icon: 'globe', path: 'double-standards', group: 'Catalog' },
-        { label: 'Alternatives', icon: 'repeat', path: 'alternatives', group: 'Catalog' },
-        { label: 'Verdict review', icon: 'scale', path: 'verdicts', group: 'Moderation' },
-        { label: 'Submissions', icon: 'inbox', path: 'submissions', group: 'Moderation' },
-        { label: 'Reports', icon: 'flag', path: 'reports', group: 'Moderation' },
-        { label: 'Feedback', icon: 'message', path: 'feedback', group: 'Moderation' },
-        { label: 'Ingest review', icon: 'cart', path: 'ingest', group: 'Moderation' },
-        { label: 'Users & testers', icon: 'users', path: 'users', group: 'Admin' },
-      ],
+      navItems: appNav('verdiq'),
     },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'overview' },
@@ -261,13 +241,7 @@ export const routes: Routes = [
     data: {
       appId: 'renewloop',
       appName: 'RenewLoop',
-      navItems: [
-        { label: 'Users', icon: 'users', path: 'users' },
-        { label: 'Activity', icon: 'activity', path: 'activity' },
-        { label: 'Feedback', icon: 'message', path: 'feedback' },
-        { label: 'Errors', icon: 'alert-triangle', path: 'errors' },
-        { label: 'Notifications', icon: 'bell', path: 'notifications' },
-      ],
+      navItems: appNav('renewloop'),
     },
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'users' },

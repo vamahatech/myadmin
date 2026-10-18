@@ -17,6 +17,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import { avatarColor, initials } from '../../../../shared/utils/avatar';
 import { emailName, matchesQuery, pageOf } from '../../../../shared/utils/client-list';
+import { queryParamOr } from '../../../../shared/utils/route-params';
 
 type Filter = 'all' | 'admins' | 'parents' | 'testers' | 'inactive';
 type SortBy = 'email' | 'last_seen_at' | 'created_at';
@@ -49,7 +50,7 @@ export class Users {
   /** Account writes (create, role change, delete) are "manage" on Verdiq's users module. */
   readonly canManage = computed(() => this.perms.can('verdiq', 'users', 'manage'));
 
-  readonly filter = signal<Filter>('all');
+  readonly filter = signal<Filter>(queryParamOr<Filter>('filter', ['all', 'admins', 'parents', 'testers', 'inactive'], 'all'));
   readonly query = signal('');
   readonly sortBy = signal<SortBy>('created_at');
   readonly sortDir = signal<'asc' | 'desc'>('desc');

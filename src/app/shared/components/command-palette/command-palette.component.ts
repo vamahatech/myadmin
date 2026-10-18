@@ -1,8 +1,8 @@
 import {
   Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild,
 } from '@angular/core';
-import { Router, Routes } from '@angular/router';
-import { APP_REGISTRY, AppNavItem, navLink } from '../../../core/models/app-registry.model';
+import { Router } from '@angular/router';
+import { appBase, navLink } from '../../../core/models/app-registry.model';
 import { CommandPaletteService } from '../../../core/services/command-palette.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -22,7 +22,7 @@ interface Command {
 
 /**
  * ⌘K / Ctrl+K command palette: jump to any app or module, or run a quick
- * action. Modules come from each app route's `navItems`, so new pages show up
+ * action. Modules come from each app's `nav` in APP_REGISTRY, so new pages show up
  * automatically. Combobox + listbox pattern; ↑/↓, Enter, Esc.
  */
 @Component({
@@ -137,16 +137,14 @@ export class CommandPaletteComponent {
       run: go(app.route),
     }));
 
-    for (const route of appRoutes(this.router.config)) {
-      const app = APP_REGISTRY.find(a => a.id === route.data!['appId']);
-      if (!app || !this.perms.canApp(app.id)) continue;
-      const base = '/' + route.path;
-      for (const item of route.data!['navItems'] as AppNavItem[]) {
+    for (const app of this.perms.visibleApps()) {
+      const base = appBase(app.id);
+      for (const item of app.nav) {
         if (!this.perms.canNav(app.id, item)) continue;
         out.push({
           id: `nav-${base}-${item.path}`,
           label: item.label,
-          hint: app?.name,
+          hint: app.name,
           group: 'Go to',
           icon: item.icon,
           run: go(navLink(base, item)),
@@ -169,10 +167,6 @@ export class CommandPaletteComponent {
     );
     return out;
   }
-}
-
-function appRoutes(routes: Routes): Routes {
-  return routes.filter(r => r.data?.['appId'] && Array.isArray(r.data?.['navItems']));
 }
 
 /** Tiny ranking: prefix > word-start > substring > in-order letters. 0 = no match. */

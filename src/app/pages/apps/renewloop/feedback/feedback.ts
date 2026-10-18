@@ -16,6 +16,7 @@ import { PaginationComponent } from '../../../../shared/components/pagination/pa
 import { Modal } from '../../../../shared/components/modal/modal';
 import { avatarColor, initials } from '../../../../shared/utils/avatar';
 import { PermissionService } from '../../../../core/services/permission.service';
+import { queryParamOr } from '../../../../shared/utils/route-params';
 
 type StatusFilter = FeedbackStatus | 'open' | '';
 
@@ -37,7 +38,9 @@ export class RenewloopFeedback {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
 
-  readonly status = signal<StatusFilter>('open');
+  readonly status = signal<StatusFilter>(
+    queryParamOr<StatusFilter>('status', ['open', '', 'new', 'investigating', 'resolved', 'closed'], 'open'),
+  );
   readonly category = signal<FeedbackCategory | ''>('');
   currentPage = 1;
   readonly pageSize = 20;

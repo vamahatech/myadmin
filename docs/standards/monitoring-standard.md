@@ -189,8 +189,8 @@ ISO-8601 UTC. Errors are `{ errors: [message] }` with a proper status code.
 
 | Endpoint | Module | Notes |
 |---|---|---|
-| `GET /admin/health` | all | `{ status, version, db }`, used by the myadmin home status dots |
-| `GET /admin/overview?range=7d\|30d` | Overview | `{ unit, total, new, active, dau, mau, inactive, previous: {...}, activityByDay: [{date, events, activeUnits}], errors: {open, last24h}, feedback: {new}, generatedAt }` |
+| `GET /health` (+ `/health/ready` if it checks the DB) | all | public, fast; probed every minute by vamaha-backend for service health |
+| `GET /admin/overview` | any admin of the app | see **Overview contract** below |
 | `GET /admin/users` | Users | `search, sortBy, sortDir, status, page, limit` |
 | `GET /admin/users/:id` | Users | user record (4.2) + `devices`, `lastActiveAt` |
 | `POST /admin/users/:id/suspend` · `/reactivate` | Users | body `{ reason }` (required); audited; suspended users get 403 on every app route |
@@ -205,6 +205,25 @@ ISO-8601 UTC. Errors are `{ errors: [message] }` with a proper status code.
 
 RenewLoop (`sbmint`) already serves `users`, `users/:id` and `activity` in this shape;
 treat it as the reference implementation.
+
+**Overview contract** (built for Verdiq and RenewLoop; Vamaha and EMI come from vamaha-backend).
+It feeds the console's command-center Home through vamaha-backend `GET /overview`, which
+fans out with a session for the calling admin, caches for 60 s and merges every app's
+attention items, most severe first.
+
+```
+{ app, generatedAt,
+  kpis:      [{ id, label, value, prev /* null = not comparable */, module, link? }],
+  attention: [{ id, severity: 'critical'|'warning'|'info', title, count, module, link }] }
+link = { module, query? }   // the console maps module → page via the app registry
+```
+
+- Readable by **every console admin of the app**; the handler drops items whose `module` the
+  admin can't view. Read-only (writes stay denied).
+- Counts only: no names, emails or message text in titles.
+- Attention items are things a person should act on (waiting > 48 h, new or regressed
+  errors, failed sends, stuck jobs), never plain stats. Skip zero counts.
+- `prev` only when the previous period is measured the same way (§3).
 
 ## 6. Capability flags (how myadmin knows what to show)
 
@@ -252,13 +271,14 @@ The sidebar and the Overview hide modules an app doesn't support. A module goes 
 - **Policy first:** any new kind of personal data needs a matching line in that app's
   privacy policy *before* it ships.
 
-## 9. Where each app is today (2026-10-16)
+## 9. Where each app is today (2026-10-18)
 
 | | Vamaha site | EMI Planner | Verdiq | RenewLoop |
 |---|---|---|---|---|
 | Backend | vamaha-backend (NestJS, Postgres) | vamaha-backend (`app_events`) | verdiq-backend (Express, Postgres) | sbmint (Express, Mongo) |
 | Unit | visitor | install | account | account |
-| Overview | partial (admin dashboard) | analytics page | overview page | KPI cards on Users |
+| Overview | ✅ `/overview` (articles) | ✅ `/overview` (installs, feedback, push cron) | ✅ `/admin/overview` | ✅ `/admin/overview` |
+| Service health | ✅ probed (DB) | ✅ (same backend) | ✅ probed (`/health/ready`) | ✅ probed (`/health`) |
 | Users | n/a | n/a | admin users only | ✅ list, detail, devices |
 | Activity | page views | ✅ events | scans with **no user id** | ✅ activity log |
 | Analytics | page views by geo/device | ✅ allowlisted events | scan analytics | feature-usage counts (API only) |
@@ -296,3 +316,11 @@ mirrored in the console, superadmin guardrails, admin audit log, and the session
 replacing the bundled service passwords. Signed per-admin app tokens
 followed: Verdiq and RenewLoop now verify the admin and enforce modules themselves. Next for §7:
 two-factor sign-in for superadmins.
+
+**Progress (2026-10-18):** command-center Home. vamaha-backend probes every backend each
+minute (`service_checks`, 30-day retention; `GET /health/services`: status, uptime 24h/7d, p95,
+hourly strip, incidents) and serves `GET /overview` (all apps' KPIs + one ranked "needs
+attention" list). Verdiq and RenewLoop serve `/admin/overview`. The console Home shows health,
+attention (deep links with filters) and per-app KPI cards, refreshing every minute. Next:
+alerts (email, in-app bell, mobile push) on top of the same checks and attention items.
+

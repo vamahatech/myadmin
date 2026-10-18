@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { Meta } from '@angular/platform-browser';
 import { Observable } from 'rxjs';
 
@@ -10,7 +10,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { ConfirmService } from '../../../core/services/confirm.service';
 import { ToastService } from '../../../core/services/toast.service';
-import { APP_REGISTRY, AppNavItem } from '../../../core/models/app-registry.model';
+import { APP_REGISTRY } from '../../../core/models/app-registry.model';
 import { APP_ROLE_HINTS, APP_ROLE_LABELS, AppRole } from '../../../core/models/permissions.model';
 import {
   AUDIT_ACTION_LABELS, AccessGrant, AdminAccount, AdminRole, AuditPage,
@@ -57,7 +57,6 @@ export class AdminsComponent implements OnInit {
   private readonly perms = inject(PermissionService);
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
-  private readonly router = inject(Router);
   private readonly meta = inject(Meta);
 
   readonly tab = signal<Tab>('admins');
@@ -76,7 +75,7 @@ export class AdminsComponent implements OnInit {
   /** Apps with their module ids (from the server catalog) and sidebar labels. */
   readonly apps = computed(() => {
     const catalog = this.perms.permissions()?.catalog ?? {};
-    const labels = moduleLabels(this.router.config);
+    const labels = moduleLabels();
     return APP_REGISTRY.filter((a) => catalog[a.id]).map((a) => ({
       id: a.id,
       name: a.name,
@@ -404,14 +403,9 @@ function messageOf(e: unknown, fallback: string): string {
   return (Array.isArray(m) ? m[0] : m) || fallback;
 }
 
-/** appId → module id → sidebar label, read from the app routes' navItems. */
-function moduleLabels(routes: Router['config']): Record<string, Record<string, string>> {
-  const out: Record<string, Record<string, string>> = {};
-  for (const r of routes) {
-    const appId = r.data?.['appId'] as string | undefined;
-    const items = r.data?.['navItems'] as AppNavItem[] | undefined;
-    if (!appId || !items) continue;
-    out[appId] = Object.fromEntries(items.map((i) => [navModule(i), i.label]));
-  }
-  return out;
+/** appId → module id → sidebar label, from each app's nav. */
+function moduleLabels(): Record<string, Record<string, string>> {
+  return Object.fromEntries(
+    APP_REGISTRY.map((a) => [a.id, Object.fromEntries(a.nav.map((i) => [navModule(i), i.label]))]),
+  );
 }

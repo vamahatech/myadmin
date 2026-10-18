@@ -1,27 +1,176 @@
 <div class="min-h-screen bg-bg text-text flex flex-col">
   <app-global-header />
 
-  @if (!loading()) {
-    <main class="flex-1 w-full shell-content">
-      <h1 class="font-sans text-[28px] leading-[34px] sm:text-[32px] sm:leading-[38px] font-semibold tracking-[-0.01em]">
-        Studio applications
-      </h1>
-      <p class="mt-2 text-sm text-text2">One place to manage every application shipped by the studio.</p>
-      <p class="mt-3">
-        <span class="inline-flex items-center rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-text">
-          {{ countLabel() }}
-        </span>
-      </p>
+  @if (ready()) {
+    <main class="flex-1 w-full shell-content flex flex-col gap-8">
+      <!-- Heading -->
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 class="font-sans text-[28px] leading-[34px] sm:text-[32px] sm:leading-[38px] font-semibold tracking-[-0.01em]">
+            {{ greeting() }}
+          </h1>
+          <p class="mt-2 text-sm text-text2">
+            @if (overview(); as o) {
+              Across {{ apps().length }} {{ apps().length === 1 ? 'application' : 'applications' }} · updated
+              <span class="tabular-nums" [title]="o.generatedAt | date: 'medium'">{{ o.generatedAt | date: 'h:mm a' }}</span>
+            } @else {
+              Everything that needs you today, across the studio's applications.
+            }
+          </p>
+        </div>
+        <button type="button" class="btn btn-ghost" (click)="load(true)" [disabled]="refreshing()">
+          <app-icon [name]="refreshing() ? 'loader' : 'refresh'" [size]="16" /> Refresh
+        </button>
+      </div>
 
-      <ul class="mt-8 border border-border rounded-xl overflow-hidden divide-y divide-border" aria-label="Studio applications">
-        @for (app of apps(); track app.id; let i = $index) {
-          <li class="ledger-row [&:first-child_a]:rounded-t-xl [&:last-child_a]:rounded-b-xl" [style.animation-delay]="(i * 60) + 'ms'">
-            <app-row [app]="app" [index]="i" [status]="health()[app.id].status" [metric]="health()[app.id].metric" />
-          </li>
+      <!-- Service health -->
+      <section aria-labelledby="health-title">
+        <div class="flex items-baseline justify-between gap-3 mb-3">
+          <h2 id="health-title" class="text-base font-semibold">Service health</h2>
+          @if (health(); as h) {
+            @if (!h.probeEnabled) { <span class="text-xs text-text2">Probing is off on this server</span> }
+          }
+        </div>
+        @if (healthError() && !health()) {
+          <div class="card state error" role="alert">Could not load service health.</div>
+        } @else if (!health()) {
+          <div class="kpi-grid">
+            @for (i of [1, 2, 3]; track i) { <div class="kpi"><app-skeleton [count]="3" /></div> }
+          </div>
+        } @else if (services().length === 0) {
+          <p class="text-sm text-text2">No services to show for your access.</p>
+        } @else {
+          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @for (s of services(); track s.id) {
+              <article class="card p-4 flex flex-col gap-3" [attr.aria-label]="s.name + ': ' + statusLabel(s.status)">
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="health-dot" [attr.data-status]="s.status" aria-hidden="true"></span>
+                    <h3 class="font-semibold truncate">{{ s.name }}</h3>
+                  </div>
+                  <span class="badge"
+                    [class.badge-success]="s.status === 'up'"
+                    [class.badge-warning]="s.status === 'degraded'"
+                    [class.badge-danger]="s.status === 'down'"
+                    [class.badge-neutral]="s.status === 'unknown'">{{ statusLabel(s.status) }}</span>
+                </div>
+
+                <div class="health-strip" role="img" [attr.aria-label]="'Uptime by hour, last 24 hours: ' + (s.uptime24h ?? 'no data') + '%'">
+                  @for (h of hours(s); track $index) {
+                    <span [style.background]="hourTone(h.uptime)" [title]="h.label"></span>
+                  }
+                </div>
+
+                <dl class="grid grid-cols-3 gap-2 text-sm">
+                  <div><dt class="text-xs text-text2">Uptime 24h</dt><dd class="tabular-nums font-medium">{{ s.uptime24h !== null ? (s.uptime24h | number: '1.0-2') + '%' : '—' }}</dd></div>
+                  <div><dt class="text-xs text-text2">Uptime 7d</dt><dd class="tabular-nums font-medium">{{ s.uptime7d !== null ? (s.uptime7d | number: '1.0-2') + '%' : '—' }}</dd></div>
+                  <div><dt class="text-xs text-text2">p95 latency</dt><dd class="tabular-nums font-medium">{{ s.p95LatencyMs24h !== null ? s.p95LatencyMs24h + ' ms' : '—' }}</dd></div>
+                </dl>
+
+                @if (s.incidents[0]; as inc) {
+                  <p class="text-xs text-text2 border-t border-border pt-2">
+                    @if (inc.endedAt) {
+                      Last incident {{ inc.startedAt | date: 'd MMM, h:mm a' }} · {{ inc.checks }} failed {{ inc.checks === 1 ? 'check' : 'checks' }}@if (inc.reason) { · {{ inc.reason }} }
+                    } @else {
+                      <span class="text-danger font-medium">Failing since {{ inc.startedAt | date: 'h:mm a' }}</span>@if (inc.reason) { · {{ inc.reason }} }
+                    }
+                  </p>
+                } @else if (s.lastCheckedAt) {
+                  <p class="text-xs text-text2 border-t border-border pt-2">No incidents in 7 days · checked {{ s.lastCheckedAt | date: 'h:mm a' }}</p>
+                }
+              </article>
+            }
+          </div>
         }
-      </ul>
+      </section>
 
-      <p class="mt-6 text-xs leading-[18px] text-text2">A focused workspace for the studio's applications.</p>
+      <!-- Needs attention -->
+      <section aria-labelledby="attention-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-3 mb-3">
+          <h2 id="attention-title" class="text-base font-semibold">Needs attention</h2>
+          @if (overview()) {
+            <p class="text-xs text-text2 tabular-nums">
+              {{ attentionCounts().critical }} critical · {{ attentionCounts().warning }} warning · {{ attentionCounts().info }} info
+            </p>
+          }
+        </div>
+        @if (overviewError() && !overview()) {
+          <div class="card state error" role="alert">Could not load the overview.</div>
+        } @else if (!overview()) {
+          <div class="card p-4"><app-skeleton [count]="4" /></div>
+        } @else if (attention().length === 0) {
+          <div class="card p-5 flex items-center gap-3 text-sm">
+            <span class="kpi__icon" style="--kpi-color: var(--color-success)"><app-icon name="check-circle" [size]="20" /></span>
+            <div>
+              <p class="font-medium">All clear</p>
+              <p class="text-text2">Nothing is waiting on you across your applications.</p>
+            </div>
+          </div>
+        } @else {
+          <ul class="card divide-y divide-border overflow-hidden" aria-label="Items needing attention">
+            @for (a of attention(); track a.app + a.id) {
+              @let r = attentionRoute(a);
+              <li>
+                <a class="attention-row" [routerLink]="r.path" [queryParams]="r.query" [attr.data-severity]="a.severity">
+                  <span class="attention-row__icon" aria-hidden="true"><app-icon [name]="severityIcon(a.severity)" [size]="16" /></span>
+                  <img class="w-5 h-5 rounded shrink-0" [src]="appIcon(a.app)" alt="" />
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium truncate">{{ a.title }}</span>
+                    <span class="block text-xs text-text2">{{ appName(a.app) }} · <span class="capitalize">{{ a.severity }}</span></span>
+                  </span>
+                  <app-icon name="chevron-right" [size]="16" class="text-text2 shrink-0" />
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <!-- Per-app KPIs -->
+      @for (sec of sections(); track sec.app.id) {
+        <section [attr.aria-labelledby]="'app-' + sec.app.id">
+          <div class="flex items-center justify-between gap-3 mb-3">
+            <h2 [id]="'app-' + sec.app.id" class="flex items-center gap-2 text-base font-semibold">
+              <img class="w-6 h-6 rounded-md" [src]="sec.app.icon" alt="" />
+              {{ sec.app.name }}
+            </h2>
+            <a class="btn btn-tertiary btn-sm" [routerLink]="sec.app.route">Open <app-icon name="arrow-right" [size]="14" /></a>
+          </div>
+          @if (!sec.result) {
+            @if (overviewError()) {
+              <p class="text-sm text-text2">Overview unavailable.</p>
+            } @else {
+              <div class="kpi-grid">@for (i of [1, 2, 3]; track i) { <div class="kpi"><app-skeleton [count]="3" /></div> }</div>
+            }
+          } @else if (!sec.result.ok) {
+            <div class="card state error" role="alert">{{ sec.result.error }}</div>
+          } @else if (sec.result.kpis.length === 0) {
+            <p class="text-sm text-text2">No numbers to show for the modules you can open.</p>
+          } @else {
+            <div class="kpi-grid">
+              @for (k of sec.result.kpis; track k.id; let i = $index) {
+                @let r = kpiRoute(sec.app.id, k);
+                <app-kpi-card
+                  [label]="k.label" [value]="k.value" [prev]="k.prev"
+                  [icon]="kpiIcon(k)" [color]="kpiColor(i)"
+                  [link]="r?.path ?? null" [query]="r?.query ?? {}" />
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Directory -->
+      <section aria-labelledby="apps-title">
+        <h2 id="apps-title" class="text-base font-semibold mb-3">All applications</h2>
+        <ul class="border border-border rounded-xl overflow-hidden divide-y divide-border" aria-label="Studio applications">
+          @for (app of apps(); track app.id; let i = $index) {
+            <li class="[&:first-child_a]:rounded-t-xl [&:last-child_a]:rounded-b-xl">
+              <app-row [app]="app" [index]="i" density="compact" [status]="rowStatus(app.id)" />
+            </li>
+          }
+        </ul>
+      </section>
     </main>
   }
 </div>

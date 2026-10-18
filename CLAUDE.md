@@ -62,6 +62,20 @@ drives the switcher dot and the sidebar's active marker via `--app-accent`. Opti
 (native crash console, e.g. Play Console Android vitals) is linked from the app's Errors page.
 Nav items may carry `group` (sidebar section label + command-palette entry); Verdiq uses Insights/Catalog/Moderation/Admin.
 
+## Home, data layer and tests
+
+- **Home** (`pages/home`) is the command center: service health (`GET /health/services`),
+  "needs attention" across apps and per-app KPIs (`GET /overview`, `core/services/overview.service.ts`),
+  refreshed every 60 s. Links are `{ module, query }`, resolved by `core/models/overview-links.ts`
+  through the registry; target pages read their starting filter with `shared/utils/route-params.ts`.
+- **App registry** (`core/models/app-registry.model.ts`): each app's `nav` lives here (routes use
+  `appNav(id)`); sidebar, command palette, module guard and the admin access editor all read it.
+- **QueryCache** (`core/data/query-cache.ts`): dedupes parallel reads, serves fresh data from memory,
+  `query()` gives signals + refetch on focus. Cleared on sign-in/out.
+- **KPI card:** `shared/components/kpi-card` (delta vs `prev`, optional link) — prefer it over raw `.kpi` markup.
+- **Tests:** `npx ng test --watch=false` (Vitest via `@angular/build:unit-test`), specs next to the code.
+  CI: `.github/workflows/ci.yml` (tests + build).
+
 ## Shared components (src/app/shared/components/)
 - `global-header` — 64px, edge-to-edge, `bg-surface`. Left: studio wordmark `public/vamaha-wordmark(-dark).png` (cropped from `vVamahaS.png`; light/dark swapped via `.wordmark-light/-dark` in styles.css because Tailwind `dark:` isn't class-based here; only the V shows inside an app below 640px). Never use an app's square icon as the platform mark. Inside an app shows `›` + `app-switcher` pill (icon, accent dot, taglines in panel) + mobile menu button. Right: search trigger for the command palette + `account-menu` (theme switch, Settings, Sign out; Esc/outside-click close)
 - `app-shell` — header + sidebar form one `bg-surface` L-frame; `<main class="shell-content">` is the inset `bg-bg` canvas (rounded top-left at md+, owns page padding). Sets `--app-accent` from `AppTile.accentColor` and provides `ShellContext` (app name, base path, active nav item) to everything inside.
