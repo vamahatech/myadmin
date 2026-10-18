@@ -533,6 +533,58 @@ input:-webkit-autofill:focus {
     font-variant-numeric: tabular-nums;
   }
 
+  /* Header notification bell: unread badge and panel rows. */
+  .bell-badge {
+    position: absolute;
+    top: 6px;
+    right: 4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--color-danger);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 2px var(--color-surface);
+  }
+
+  .notif-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 16px;
+    min-height: 56px;
+  }
+
+  .notif-row:hover { background: var(--color-surface); }
+  .notif-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+  .notif-row.is-unread { background: color-mix(in srgb, var(--color-primary) 5%, var(--color-card)); }
+
+  .notif-row__icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--color-text2);
+  }
+
+  .notif-row[data-severity='critical'] .notif-row__icon { color: var(--color-danger); }
+  .notif-row[data-severity='warning'] .notif-row__icon { color: var(--color-warning); }
+  .notif-row[data-severity='info'] .notif-row__icon { color: var(--color-success); }
+
+  .notif-row__dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    margin-top: 6px;
+    border-radius: 999px;
+    background: var(--color-primary);
+  }
+
   /* Command-center Home: backend status dot, 24-hour uptime strip, attention rows. */
   .health-dot {
     width: 10px;

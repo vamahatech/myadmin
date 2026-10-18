@@ -1,0 +1,15 @@
+{
+  "name": "Vamaha Admin",
+  "short_name": "Vamaha",
+  "description": "Studio console for every Vamaha application.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF9EF",
+  "theme_color": "#FBF9EF",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

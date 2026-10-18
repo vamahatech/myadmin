@@ -324,3 +324,10 @@ attention" list). Verdiq and RenewLoop serve `/admin/overview`. The console Home
 attention (deep links with filters) and per-app KPI cards, refreshing every minute. Next:
 alerts (email, in-app bell, mobile push) on top of the same checks and attention items.
 
+**Progress (2026-10-18, later):** alerts. vamaha-backend's alert engine (every 5 min) turns
+outages and critical/warning attention items into notifications for every admin who can see
+that app and module: the console bell always, email (default critical) and Web Push to the
+installable console (default warnings and up), each per-admin in Settings › Notifications.
+It notifies on start, growth, escalation, daily for open criticals, and on recovery. Details:
+`vamaha-backend/docs/ADMIN-ACCOUNTS.md` › Alerts. Console e2e tests (Playwright, mocked APIs) now run in CI.
+

@@ -6,6 +6,7 @@ import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { AppSessionService } from './app-session.service';
 import { QueryCache } from '../data/query-cache';
+import { NotificationsService } from './notifications.service';
 import { Permissions } from '../models/permissions.model';
 
 export interface AuthUser {
@@ -40,6 +41,7 @@ export class AuthService {
   private readonly base = `${environment.apiBaseUrl}/auth`;
   private readonly appSession = inject(AppSessionService);
   private readonly cache = inject(QueryCache);
+  private readonly notifications = inject(NotificationsService);
   private loading: Promise<AuthUser> | null = null;
 
   readonly token = signal<string | null>(this.readToken());
@@ -116,6 +118,7 @@ export class AuthService {
     this.user.set(null);
     this.appSession.clearVerdiqSession();
     this.cache.invalidate();
+    this.notifications.stop();
   }
 
   private async startSession(request: Observable<ApiResponse<SessionResponse>>): Promise<AuthUser> {
@@ -123,6 +126,7 @@ export class AuthService {
     // A different admin may have signed in on this browser: drop their app sessions.
     this.appSession.clearVerdiqSession();
     this.cache.invalidate();
+    this.notifications.stop();
     this.user.set(null);
     this.setToken(accessToken);
     return this.loadUser();

@@ -11,11 +11,12 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ThemeSwitchComponent } from '../../shared/components/theme-switch/theme-switch.component';
 import { PasswordFieldsComponent } from '../../shared/components/password-fields/password-fields.component';
+import { NotificationSettingsComponent } from './notification-settings/notification-settings.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [RouterLink, GlobalHeaderComponent, PageHeaderComponent, IconComponent, ThemeSwitchComponent, PasswordFieldsComponent],
+  imports: [RouterLink, GlobalHeaderComponent, PageHeaderComponent, IconComponent, ThemeSwitchComponent, PasswordFieldsComponent, NotificationSettingsComponent],
   templateUrl: './settings.component.html',
 })
 export class SettingsComponent implements OnInit {

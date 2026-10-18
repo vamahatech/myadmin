@@ -36,6 +36,12 @@ export const routes: Routes = [
       import('./pages/auth/set-password/set-password.component').then(m => m.SetPasswordComponent),
   },
   {
+    // Alert email / Web Push target: resolves { app, module, query } to a page.
+    path: 'go',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/go/go.component').then(m => m.GoComponent),
+  },
+  {
     path: 'settings',
     canActivate: [authGuard],
     loadComponent: () =>

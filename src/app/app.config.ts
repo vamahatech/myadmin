@@ -1,6 +1,6 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { verdiqAuthInterceptor } from './core/interceptors/verdiq-auth.interceptor';
@@ -14,6 +14,7 @@ export const appConfig: ApplicationConfig = {
       withFetch(),
       withInterceptors([authInterceptor, verdiqAuthInterceptor, renewloopAuthInterceptor, loadingInterceptor]),
     ),
-    provideRouter(routes),
+    // anchorScrolling: links like /settings#notifications land on that section.
+    provideRouter(routes, withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'enabled' })),
   ],
 };

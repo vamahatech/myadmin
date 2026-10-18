@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AppTile } from '../../../core/models/app-registry.model';
 import { CommandPaletteService } from '../../../core/services/command-palette.service';
 import { AccountMenuComponent } from '../account-menu/account-menu.component';
+import { NotificationBellComponent } from '../notification-bell/notification-bell.component';
 import { AppSwitcherComponent } from '../app-switcher/app-switcher.component';
 import { IconComponent } from '../icon/icon.component';
 
@@ -14,7 +15,7 @@ import { IconComponent } from '../icon/icon.component';
 @Component({
   selector: 'app-global-header',
   standalone: true,
-  imports: [RouterLink, AccountMenuComponent, AppSwitcherComponent, IconComponent],
+  imports: [RouterLink, AccountMenuComponent, NotificationBellComponent, AppSwitcherComponent, IconComponent],
   templateUrl: './global-header.component.html',
   host: { class: 'block shrink-0' },
 })

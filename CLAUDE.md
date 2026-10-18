@@ -73,8 +73,17 @@ Nav items may carry `group` (sidebar section label + command-palette entry); Ver
 - **QueryCache** (`core/data/query-cache.ts`): dedupes parallel reads, serves fresh data from memory,
   `query()` gives signals + refetch on focus. Cleared on sign-in/out.
 - **KPI card:** `shared/components/kpi-card` (delta vs `prev`, optional link) — prefer it over raw `.kpi` markup.
+- **Notifications:** header bell (`shared/components/notification-bell`, `NotificationsService` polls
+  `/notifications` every 30 s while visible, stopped on sign-out). Settings › Notifications
+  (`pages/settings/notification-settings`): email/push minimum severity, push on this device
+  (`PushDeviceService` → `public/push-sw.js`, notifications only, no caching), devices, test send.
+  The console is installable (`public/manifest.webmanifest`, icons) so iPhone push works from the home screen.
+- **`/go?app&module&…`** (`pages/go`) is where alert emails/pushes land; it resolves via the registry.
+  Signed-out visits go through `/login?returnUrl=` (`safeReturnUrl` allows same-site paths only).
 - **Tests:** `npx ng test --watch=false` (Vitest via `@angular/build:unit-test`), specs next to the code.
-  CI: `.github/workflows/ci.yml` (tests + build).
+  **E2E:** `npm run e2e` (Playwright, `e2e/`, every API mocked in `e2e/fixtures.ts`; desktop + phone).
+  Locally reuse a downloaded Chromium with `PW_CHROMIUM_PATH=…/chrome.exe`.
+  CI: `.github/workflows/ci.yml` (unit + build, and e2e).
 
 ## Shared components (src/app/shared/components/)
 - `global-header` — 64px, edge-to-edge, `bg-surface`. Left: studio wordmark `public/vamaha-wordmark(-dark).png` (cropped from `vVamahaS.png`; light/dark swapped via `.wordmark-light/-dark` in styles.css because Tailwind `dark:` isn't class-based here; only the V shows inside an app below 640px). Never use an app's square icon as the platform mark. Inside an app shows `›` + `app-switcher` pill (icon, accent dot, taglines in panel) + mobile menu button. Right: search trigger for the command palette + `account-menu` (theme switch, Settings, Sign out; Esc/outside-click close)
