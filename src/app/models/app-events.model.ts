@@ -2,6 +2,8 @@
 export interface AppEventCount {
   event: string;
   count: number;
+  /** How many different installs sent it. Missing from older backends. */
+  installs?: number;
 }
 
 /** The previous, equal-length period — same shape minus the breakdowns nobody diffs. */

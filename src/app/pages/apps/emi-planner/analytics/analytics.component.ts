@@ -59,13 +59,15 @@ interface FunnelResult extends FunnelStep {
 
 /** Feature-adoption funnels worth watching, defined against EMI Planner's real
  *  event vocabulary (see vamaha-backend's app-events/constants/event-schemas.ts).
- *  Purely a view over byEvent counts already returned by the summary endpoint —
- *  no new data, just the ratios that matter. */
+ *  Each step counts installs (people), not events: one person sees 4 onboarding slides and
+ *  can log many payments, so event counts made every rate wrong. ACTIVE means every install
+ *  that sent anything in the range; we used app_open before, but it was undercounted. */
+const ACTIVE = 'active installs';
 const FUNNELS: FunnelStep[] = [
   { label: 'Onboarding completion', fromEvent: 'onboarding_view', toEvent: 'onboarding_complete' },
   { label: 'Paywall conversion', fromEvent: 'paywall_view', toEvent: 'purchase_success' },
-  { label: 'Loan tracker adoption', fromEvent: 'app_open', toEvent: 'tracker_open' },
-  { label: 'PDF export adoption', fromEvent: 'app_open', toEvent: 'pdf_export' },
+  { label: 'Loan tracker adoption', fromEvent: ACTIVE, toEvent: 'tracker_open' },
+  { label: 'PDF export adoption', fromEvent: ACTIVE, toEvent: 'pdf_export' },
 ];
 
 @Component({
@@ -234,17 +236,22 @@ export class AnalyticsComponent implements OnInit {
   readonly funnels = computed<FunnelResult[]>(() => {
     const s = this.summary();
     if (!s) return [];
-    const countOf = (byEvent: AppEventCount[], event: string) =>
-      byEvent.find((e) => e.event === event)?.count ?? 0;
-    const previousByEvent = this.previousOrEmpty(s).byEvent;
+    // Installs that sent the event; event count only if the backend is too old to say.
+    const installsOf = (byEvent: AppEventCount[], event: string) => {
+      const row = byEvent.find((e) => e.event === event);
+      return row ? (row.installs ?? row.count) : 0;
+    };
+    const previous = this.previousOrEmpty(s);
+    const fromOf = (period: { uniqueInstalls: number; byEvent: AppEventCount[] }, event: string) =>
+      event === ACTIVE ? period.uniqueInstalls : installsOf(period.byEvent, event);
 
     return FUNNELS.map((f) => {
-      const fromCount = countOf(s.byEvent, f.fromEvent);
-      const toCount = countOf(s.byEvent, f.toEvent);
+      const fromCount = fromOf(s, f.fromEvent);
+      const toCount = installsOf(s.byEvent, f.toEvent);
       const rate = fromCount > 0 ? toCount / fromCount : null;
 
-      const previousFromCount = countOf(previousByEvent, f.fromEvent);
-      const previousToCount = countOf(previousByEvent, f.toEvent);
+      const previousFromCount = fromOf(previous, f.fromEvent);
+      const previousToCount = installsOf(previous.byEvent, f.toEvent);
       const previousRate = previousFromCount > 0 ? previousToCount / previousFromCount : null;
 
       return {
