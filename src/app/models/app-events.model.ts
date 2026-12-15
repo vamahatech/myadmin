@@ -57,3 +57,21 @@ export interface EventBreakdown {
   totalEvents: number;
   byProp: Record<string, PropValueCount[]>;
 }
+
+/** One weekly cohort from GET /apps/:appSlug/events/retention. A figure is null while the week is
+ *  too young to have it (d7 needs 2 weeks, d30 about 6). */
+export interface RetentionCohort {
+  week: string;
+  installs: number;
+  d1: number | null;
+  d7: number | null;
+  d30: number | null;
+}
+
+export interface RetentionReport {
+  appSlug: string;
+  weeks: number;
+  excludedInstalls: number;
+  excludeVersions: string[];
+  cohorts: RetentionCohort[];
+}

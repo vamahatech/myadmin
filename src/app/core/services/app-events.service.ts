@@ -7,6 +7,7 @@ import {
   AppEventsSummary,
   AppEventsTimeseries,
   EventBreakdown,
+  RetentionReport,
 } from '../../models/app-events.model';
 
 interface ApiResponse<T> {
@@ -39,6 +40,14 @@ export class AppEventsService {
       .get<ApiResponse<AppEventsTimeseries>>(
         `${this.base}/apps/${appSlug}/events/timeseries?${query}`,
       )
+      .pipe(map((res) => res.data));
+  }
+
+  /** Weekly cohorts with D1/D7/D30. excludeVersions drops installs that ran a test build. */
+  retention(appSlug: string, weeks = 8, excludeVersions = ''): Observable<RetentionReport> {
+    const query = `weeks=${weeks}&excludeVersions=${encodeURIComponent(excludeVersions)}`;
+    return this.http
+      .get<ApiResponse<RetentionReport>>(`${this.base}/apps/${appSlug}/events/retention?${query}`)
       .pipe(map((res) => res.data));
   }
 

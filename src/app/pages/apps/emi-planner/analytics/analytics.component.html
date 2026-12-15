@@ -3,7 +3,7 @@
 
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div class="segmented" role="group" aria-label="View">
-      @for (t of [['overview', 'Overview'], ['features', 'Feature usage'], ['funnels', 'Funnels']]; track t[0]) {
+      @for (t of [['overview', 'Overview'], ['features', 'Feature usage'], ['funnels', 'Funnels'], ['retention', 'Retention']]; track t[0]) {
         <button type="button" (click)="setTab($any(t[0]))" [attr.aria-pressed]="tab() === t[0]">{{ t[1] }}</button>
       }
     </div>
@@ -275,5 +275,59 @@
         }
       }
     }
+  }
+
+  <!-- ── Retention — weekly cohorts, its own query (not the date range above) ── -->
+  @if (tab() === 'retention') {
+    <section class="card space-y-4">
+      <div class="flex flex-wrap items-end gap-3">
+        <div>
+          <label for="ret-weeks" class="text-xs text-text2 block mb-1">Weeks</label>
+          <input id="ret-weeks" type="number" min="1" max="26" [(ngModel)]="retentionWeeks" class="input w-20" />
+        </div>
+        <div>
+          <label for="ret-exclude" class="text-xs text-text2 block mb-1">Leave out installs that ran version</label>
+          <input id="ret-exclude" type="text" [(ngModel)]="excludeVersions" placeholder="2.1.11, 2.1.12" class="input w-48" />
+        </div>
+        <button type="button" (click)="loadRetention()" class="btn">Show</button>
+      </div>
+      <p class="text-xs text-text2">
+        A week's installs are the ones whose first event fell in it. D1 = back the next day, D7 = back on any
+        day 7–13 days later, D30 = any day 30–36 days later. "—" means the week is too young to tell.
+        There is no country here (we keep no geo); India's retention is in Play Console by country.
+      </p>
+
+      @if (retentionLoading()) {
+        <app-skeleton variant="stats" [count]="1" />
+      } @else if (retentionError()) {
+        <div class="state error" role="alert">{{ retentionError() }}</div>
+      } @else if (retention(); as r) {
+        @if (r.excludedInstalls > 0) {
+          <p class="text-xs text-text2">Left out {{ r.excludedInstalls }} installs that ran {{ r.excludeVersions.join(', ') }}.</p>
+        }
+        @if (r.cohorts.length === 0) {
+          <app-empty-state icon="bar-chart" title="No installs in these weeks" body="Try more weeks." />
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table is-compact">
+              <thead>
+                <tr><th>Week of</th><th class="text-right">New installs</th><th class="text-right">D1</th><th class="text-right">D7</th><th class="text-right">D30</th></tr>
+              </thead>
+              <tbody>
+                @for (c of r.cohorts; track c.week) {
+                  <tr>
+                    <td>{{ c.week }}</td>
+                    <td class="text-right tabular-nums">{{ c.installs }}</td>
+                    <td class="text-right tabular-nums">{{ pctOf(c.d1, c.installs) }} @if (c.d1 !== null) { <span class="text-text2">({{ c.d1 }})</span> }</td>
+                    <td class="text-right tabular-nums">{{ pctOf(c.d7, c.installs) }} @if (c.d7 !== null) { <span class="text-text2">({{ c.d7 }})</span> }</td>
+                    <td class="text-right tabular-nums">{{ pctOf(c.d30, c.installs) }} @if (c.d30 !== null) { <span class="text-text2">({{ c.d30 }})</span> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </section>
   }
 </div>

@@ -9,6 +9,7 @@ import {
   AppEventsSummary,
   AppEventsTimeseries,
   EventBreakdown,
+  RetentionReport,
 } from '../../../../models/app-events.model';
 import { PageHeaderComponent } from '../../../../shared/components/page-header/page-header.component';
 import { IconComponent } from '../../../../shared/components/icon/icon.component';
@@ -17,7 +18,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 
 const APP_SLUG = 'emi-planner';
 
-type Tab = 'overview' | 'features' | 'funnels';
+type Tab = 'overview' | 'features' | 'funnels' | 'retention';
 type RangeDays = 1 | 7 | 30 | 90;
 
 /** A large enough swing to surface as a heads-up banner, not just a colored badge. */
@@ -275,6 +276,37 @@ export class AnalyticsComponent implements OnInit {
 
   setTab(tab: Tab): void {
     this.tab.set(tab);
+    if (tab === 'retention' && !this.retention() && !this.retentionLoading()) this.loadRetention();
+  }
+
+  /** Retention uses whole weeks, not the date range above. We leave out installs that ran an
+   *  internal-testing build (our own phones), or they make every week look better than it is. */
+  readonly retention = signal<RetentionReport | null>(null);
+  readonly retentionLoading = signal(false);
+  readonly retentionError = signal('');
+  retentionWeeks = 8;
+  excludeVersions = '2.1.11';
+
+  loadRetention(): void {
+    this.retentionLoading.set(true);
+    this.retentionError.set('');
+    this.appEvents.retention(APP_SLUG, this.retentionWeeks, this.excludeVersions).subscribe({
+      next: (r) => {
+        this.retention.set(r);
+        this.retentionLoading.set(false);
+      },
+      error: () => {
+        this.retentionError.set('Could not load retention.');
+        this.retentionLoading.set(false);
+      },
+    });
+  }
+
+  /** "12%" of the cohort, or "—" while the week is too young. */
+  pctOf(part: number | null, whole: number): string {
+    if (part === null) return '—';
+    if (whole === 0) return '0%';
+    return `${Math.round((part / whole) * 100)}%`;
   }
 
   setDays(days: RangeDays): void {
