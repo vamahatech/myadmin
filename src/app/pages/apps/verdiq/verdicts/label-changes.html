@@ -1,0 +1,59 @@
+@if (error()) {
+  <div class="card state error" role="alert">{{ error() }}</div>
+}
+
+<section class="card overflow-hidden" aria-label="Label changes">
+  <div class="card-toolbar">
+    <div class="card-toolbar__group">
+      <h2 class="text-base font-semibold">Possible new recipes</h2>
+      @if (rows(); as r) { <span class="badge badge-neutral tabular-nums">{{ r.length }}</span> }
+    </div>
+    <div class="card-toolbar__group">
+      <button type="button" class="btn btn-ghost btn-sm" (click)="downloadEval()" title="OCR-vs-edited and AI-vs-reviewer pairs, for testing extraction accuracy">
+        <app-icon name="arrow-down" [size]="14" /> Export eval set
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="load()"><app-icon name="refresh" [size]="14" /> Refresh</button>
+    </div>
+  </div>
+
+  @if (!rows()) {
+    <div class="p-4"><app-skeleton [count]="4" /></div>
+  } @else if (rows()!.length === 0) {
+    <app-empty-state icon="check-circle" title="No label changes"
+      body="When a parent scans or submits a pack whose ingredients differ from the catalog's, it shows here for a decision." />
+  } @else {
+    <div class="divide-y divide-border">
+      @for (c of rows(); track c.id) {
+        <article class="p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="font-semibold">{{ c.name || c.barcode }}</p>
+              <p class="text-xs text-text2 tabular-nums">
+                {{ c.barcode }} · {{ c.similarity * 100 | number: '1.0-0' }}% same ingredients · seen {{ c.seen_count }}× via {{ c.sources.join(', ') }} · last {{ c.last_seen | date: 'dd MMM' }}
+              </p>
+            </div>
+            <p class="text-sm">Verdicts now: under 2 <strong>{{ verdictOf(c, 'under_2') }}</strong> · 2–5 <strong>{{ verdictOf(c, '2_to_5') }}</strong></p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="rounded-lg border border-border bg-surface p-3">
+              <p class="field-label">Catalog label{{ c.ingredients_updated_at ? ' (since ' + (c.ingredients_updated_at | date: 'dd MMM yyyy') + ')' : '' }}</p>
+              <p class="text-xs whitespace-pre-wrap break-words">{{ c.catalog_text }}</p>
+            </div>
+            <div class="rounded-lg border border-warning bg-surface p-3">
+              <p class="field-label">Newer label seen</p>
+              <p class="text-xs whitespace-pre-wrap break-words">{{ c.new_text }}</p>
+            </div>
+          </div>
+          @if (canEdit()) {
+            <div class="flex flex-wrap justify-end gap-2">
+              <button type="button" class="btn btn-ghost btn-sm" [disabled]="busyId() === c.id" (click)="dismiss(c)">Dismiss (keep catalog label)</button>
+              <button type="button" class="btn btn-sm" [disabled]="busyId() === c.id" (click)="accept(c)">{{ busyId() === c.id ? 'Working…' : 'Accept new label → re-score' }}</button>
+            </div>
+          } @else {
+            <p class="text-sm text-text2 text-right">View only: deciding needs the Editor role.</p>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>

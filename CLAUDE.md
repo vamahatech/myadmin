@@ -22,7 +22,7 @@ structure, backend rules, definition of done). Read both before building any of 
 |---|---|---|
 | Vamaha | `/apps/vamaha` (Articles list), `/push`, `/articles/new`, `/articles/:id` (editor) | vamaha-backend `apiBaseUrl` (:9991 local), shell JWT |
 | EMI Planner | `/apps/emi-planner/{analytics,push,feedback}` | vamaha-backend |
-| Verdiq | `/apps/verdiq/{overview,products,coverage,verdicts,additives,double-standards,alternatives,analytics,submissions,reports,feedback,ingest,users}` | verdiq-backend, silent service login (`verdiqSessionGuard`) |
+| Verdiq | `/apps/verdiq/{overview,products,coverage,verdicts,additives,double-standards,alternatives,analytics,submissions,reports,feedback,ingest,users,notifications,recognition}` | verdiq-backend, silent service login (`verdiqSessionGuard`) |
 | RenewLoop | `/apps/renewloop/{users,activity,feedback,errors,notifications}` | sbmint backend, silent service login (`renewloopSessionGuard`) |
 Also: `/` directory (home), `/settings`, `/settings/admins` (superadmin), `/login`, and the signed-out
 `/forgot-password`, `/reset-password?token=`, `/accept-invite?token=`. Signed-in routes use `authGuard`

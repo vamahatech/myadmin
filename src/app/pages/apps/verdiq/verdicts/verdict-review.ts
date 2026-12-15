@@ -12,6 +12,8 @@ import { PageHeaderComponent } from '../../../../shared/components/page-header/p
 import { ToastService } from '../../../../core/services/toast.service';
 import { SkeletonComponent } from '../../../../shared/components/skeleton/skeleton.component';
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
+import { queryParamOr } from '../../../../shared/utils/route-params';
+import { LabelChanges } from './label-changes';
 
 // Verdict review queue — every cached verdict with its reason, citation, flags,
 // and decoded additives, newest first. Admins can RECOMPUTE (re-run the
@@ -19,7 +21,7 @@ import { EmptyStateComponent } from '../../../../shared/components/empty-state/e
 // the verdict). Both go through the backend verdict store and are audit-logged.
 @Component({
   selector: 'app-verdict-review',
-  imports: [EmptyStateComponent, SkeletonComponent, PageHeaderComponent, IconComponent, DatePipe, FormsModule, PaginationComponent, Modal],
+  imports: [EmptyStateComponent, SkeletonComponent, PageHeaderComponent, IconComponent, DatePipe, FormsModule, PaginationComponent, Modal, LabelChanges],
   templateUrl: './verdict-review.html',
 })
 export class VerdictReview {
@@ -27,6 +29,8 @@ export class VerdictReview {
   private readonly toast = inject(ToastService);
   private readonly perms = inject(PermissionService);
   readonly canEdit = computed(() => this.perms.can('verdiq', 'verdicts', 'edit'));
+  /** ?tab=labels from the console home's "possible new recipe" attention item. */
+  readonly tab = signal<'verdicts' | 'labels'>(queryParamOr('tab', ['verdicts', 'labels'] as const, 'verdicts'));
 
   /** The verdict open in the detail panel. */
   readonly selected = signal<VerdictRow | null>(null);

@@ -1,8 +1,18 @@
 <div class="page">
   <app-page-header title="Coverage &amp; gaps">
-    <span pageDescription>What's missing before the app can rely on cached data — the "add next" list.</span>
-    <button type="button" class="btn btn-ghost" (click)="load()" [disabled]="loading()"><app-icon name="refresh" [size]="16" /> Refresh</button>
+    <span pageDescription>Can a parent scanning a baby-aisle product get an answer today? Target list first; catalog gaps below it.</span>
+    <div class="segmented" role="tablist" aria-label="Section">
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'targets'" (click)="tab.set('targets')"><app-icon name="target" [size]="14" /> Target list</button>
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'gaps'" (click)="tab.set('gaps')"><app-icon name="layout" [size]="14" /> Catalog gaps</button>
+    </div>
+    @if (tab() === 'gaps') {
+      <button type="button" class="btn btn-ghost" (click)="load()" [disabled]="loading()"><app-icon name="refresh" [size]="16" /> Refresh</button>
+    }
   </app-page-header>
+
+  @if (tab() === 'targets') {
+    <app-target-list />
+  } @else {
 
   @if (loading()) {
     <app-skeleton [count]="5" />
@@ -85,5 +95,6 @@
       </div>
     </div>
 
+  }
   }
 </div>

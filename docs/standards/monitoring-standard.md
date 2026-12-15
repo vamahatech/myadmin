@@ -280,7 +280,7 @@ The sidebar and the Overview hide modules an app doesn't support. A module goes 
 | Overview | ✅ `/overview` (articles) | ✅ `/overview` (installs, feedback, push cron) | ✅ `/admin/overview` | ✅ `/admin/overview` |
 | Service health | ✅ probed (DB) | ✅ (same backend) | ✅ probed (`/health/ready`) | ✅ probed (`/health`) |
 | Users | n/a | n/a | admin users only | ✅ list, detail, devices |
-| Activity | page views | ✅ events | scans with **no user id** | ✅ activity log |
+| Activity | page views | ✅ events | ✅ scans with `user_id` (180-day link), `last_seen_at` | ✅ activity log |
 | Analytics | page views by geo/device | ✅ allowlisted events | scan analytics | feature-usage counts (API only) |
 | Errors | ❌ | ❌ | ❌ (stdout logs) | ✅ app + server issues, grouped |
 | Crash reporting | n/a | ❌ | ❌ | Play Console (linked) |
@@ -323,6 +323,13 @@ hourly strip, incidents) and serves `GET /overview` (all apps' KPIs + one ranked
 attention" list). Verdiq and RenewLoop serve `/admin/overview`. The console Home shows health,
 attention (deep links with filters) and per-app KPI cards, refreshing every minute. Next:
 alerts (email, in-app bell, mobile push) on top of the same checks and attention items.
+
+**Progress (2026-10-22):** Verdiq push + recognition. `scan_events.user_id` (nulled after 180
+days) and `app_users.last_seen_at` are now written, unblocking Verdiq's Phase 1 item. New
+Verdiq modules: **notifications** (KPIs, delivery history with per-user lookup, campaigns,
+background-job health; schedule/cancel/run = manage) and **recognition** (read-only:
+contribution funnel, badge holders, contributors, awards). Overview adds `push_reach` plus
+attention items for a stalled job (critical), failing delivery and a campaign due in 24h.
 
 **Progress (2026-10-18, later):** alerts. vamaha-backend's alert engine (every 5 min) turns
 outages and critical/warning attention items into notifications for every admin who can see

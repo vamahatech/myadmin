@@ -5,17 +5,23 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { DashboardMetrics } from '../../models/verdiq/dashboard.model';
 import { ProductCreate, ProductDetail, ProductPage, ProductQuery, ProductUpdate } from '../../models/verdiq/product.model';
-import { GapsReport } from '../../models/verdiq/coverage.model';
+import { GapsReport, TargetInput, TargetList } from '../../models/verdiq/coverage.model';
 import { VerdictLevel, VerdictPage } from '../../models/verdiq/verdict.model';
 import { Additive, AdditiveList, SeedResult } from '../../models/verdiq/additive.model';
 import { DoubleStandardInput, DoubleStandardRow } from '../../models/verdiq/double-standard.model';
 import { Analytics } from '../../models/verdiq/analytics.model';
-import { SubmissionList } from '../../models/verdiq/submission.model';
+import { ApproveResult, Extraction, SubmissionAnalysis, SubmissionList } from '../../models/verdiq/submission.model';
+import { LabelChange } from '../../models/verdiq/verdict.model';
 import { UsersReport } from '../../models/verdiq/admin-user.model';
 import { AlternativeInput, AlternativeRow } from '../../models/verdiq/alternative.model';
 import { IngestList, IngestStatus } from '../../models/verdiq/ingest.model';
 import { ProductReportList } from '../../models/verdiq/report.model';
 import { AppFeedbackList } from '../../models/verdiq/feedback.model';
+import {
+  Audience, Campaign, CampaignInput, JobRun, JobsReport, NotificationKpis, NotificationList, NotificationQuery,
+  UserNotificationDetail,
+} from '../../models/verdiq/notification.model';
+import { BadgeAward, Contributor, RecognitionKpis } from '../../models/verdiq/recognition.model';
 
 // Typed client for the backend's /admin/* routes. All admin data flows through
 // here — no component talks to HttpClient directly.
@@ -129,8 +135,32 @@ export class AdminApi {
     return this.http.get<SubmissionList>(`${this.base}/admin/submissions`, { params });
   }
 
-  approveSubmission(id: string, note?: string): Observable<unknown> {
-    return this.http.post(`${this.base}/admin/submissions/${id}/approve`, { note });
+  getSubmissionAnalysis(id: string): Observable<SubmissionAnalysis> {
+    return this.http.get<SubmissionAnalysis>(`${this.base}/admin/submissions/${id}/analysis`);
+  }
+
+  /** `ingredients` = reviewer-corrected label text; `correction` = field-level fixes to the AI reading. */
+  approveSubmission(id: string, note?: string, extras: { ingredients?: string; correction?: Partial<Extraction> } = {}): Observable<ApproveResult> {
+    return this.http.post<ApproveResult>(`${this.base}/admin/submissions/${id}/approve`, { note, ...extras });
+  }
+
+  // ── Label changes (possible reformulations) + eval export ──────────
+  getLabelChanges(): Observable<{ rows: LabelChange[]; threshold: number }> {
+    return this.http.get<{ rows: LabelChange[]; threshold: number }>(`${this.base}/admin/labels/changes`);
+  }
+
+  acceptLabel(id: string, ingredients?: string): Observable<{ barcode: string; verdicts: Record<string, string>; reusedAnalysis: boolean }> {
+    return this.http.post<{ barcode: string; verdicts: Record<string, string>; reusedAnalysis: boolean }>(
+      `${this.base}/admin/labels/${id}/accept`, ingredients ? { ingredients } : {});
+  }
+
+  dismissLabel(id: string): Observable<unknown> {
+    return this.http.post(`${this.base}/admin/labels/${id}/dismiss`, {});
+  }
+
+  /** JSON download of OCR-vs-edited and AI-vs-reviewer pairs. */
+  getEvalExport(): Observable<Blob> {
+    return this.http.get(`${this.base}/admin/labels/eval-export`, { responseType: 'blob' });
   }
 
   rejectSubmission(id: string, note?: string): Observable<unknown> {
@@ -159,6 +189,105 @@ export class AdminApi {
 
   markFeedbackRead(id: string): Observable<unknown> {
     return this.http.post(`${this.base}/admin/feedback/${id}/read`, {});
+  }
+
+  // ── Notifications ──────────────────────────────────────────────
+  getNotifications(q: NotificationQuery = {}): Observable<NotificationList> {
+    let params = new HttpParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') params = params.set(k, String(v));
+    return this.http.get<NotificationList>(`${this.base}/admin/notifications`, { params });
+  }
+
+  getNotificationKpis(days: 7 | 30 | 90): Observable<NotificationKpis> {
+    return this.http.get<NotificationKpis>(`${this.base}/admin/notifications/kpis`, { params: { days } });
+  }
+
+  getUserNotifications(userId: string): Observable<UserNotificationDetail> {
+    return this.http.get<UserNotificationDetail>(`${this.base}/admin/notifications/users/${userId}`);
+  }
+
+  getCampaigns(): Observable<{ rows: Campaign[] }> {
+    return this.http.get<{ rows: Campaign[] }>(`${this.base}/admin/notifications/campaigns`);
+  }
+
+  getCampaign(id: string): Observable<Campaign> {
+    return this.http.get<Campaign>(`${this.base}/admin/notifications/campaigns/${id}`);
+  }
+
+  getAudienceSize(audience: Audience): Observable<{ audienceSize: number }> {
+    return this.http.post<{ audienceSize: number }>(`${this.base}/admin/notifications/campaigns/audience-size`, { audience });
+  }
+
+  createCampaign(input: CampaignInput): Observable<Campaign> {
+    return this.http.post<Campaign>(`${this.base}/admin/notifications/campaigns`, input);
+  }
+
+  updateCampaign(id: string, patch: Partial<CampaignInput>): Observable<Campaign> {
+    return this.http.patch<Campaign>(`${this.base}/admin/notifications/campaigns/${id}`, patch);
+  }
+
+  testCampaign(id: string, email?: string): Observable<{ email: string; successCount: number; failureCount: number; error: string | null }> {
+    return this.http.post<{ email: string; successCount: number; failureCount: number; error: string | null }>(
+      `${this.base}/admin/notifications/campaigns/${id}/test`, email ? { email } : {});
+  }
+
+  scheduleCampaign(id: string, scheduledFor: string): Observable<unknown> {
+    return this.http.post(`${this.base}/admin/notifications/campaigns/${id}/schedule`, { scheduledFor });
+  }
+
+  cancelCampaign(id: string): Observable<{ unsentDropped: number }> {
+    return this.http.post<{ unsentDropped: number }>(`${this.base}/admin/notifications/campaigns/${id}/cancel`, {});
+  }
+
+  getJobs(): Observable<JobsReport> {
+    return this.http.get<JobsReport>(`${this.base}/admin/notifications/jobs`);
+  }
+
+  getJobRuns(name: string): Observable<{ rows: JobRun[] }> {
+    return this.http.get<{ rows: JobRun[] }>(`${this.base}/admin/notifications/jobs/${name}/runs`);
+  }
+
+  runJob(name: string): Observable<{ status: string; stats: Record<string, number | string> | null; error: string | null }> {
+    return this.http.post<{ status: string; stats: Record<string, number | string> | null; error: string | null }>(
+      `${this.base}/admin/notifications/jobs/${name}/run`, {});
+  }
+
+  // ── Target product list (coverage) ─────────────────────────────
+  getTargets(): Observable<TargetList> {
+    return this.http.get<TargetList>(`${this.base}/admin/targets`);
+  }
+
+  addTarget(input: TargetInput): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${this.base}/admin/targets`, input);
+  }
+
+  bulkAddTargets(rows: TargetInput[]): Observable<{ added: number; skipped: number }> {
+    return this.http.post<{ added: number; skipped: number }>(`${this.base}/admin/targets/bulk`, { rows });
+  }
+
+  updateTarget(id: string, patch: Partial<TargetInput>): Observable<unknown> {
+    return this.http.patch(`${this.base}/admin/targets/${id}`, patch);
+  }
+
+  deleteTarget(id: string): Observable<unknown> {
+    return this.http.delete(`${this.base}/admin/targets/${id}`);
+  }
+
+  scoreTarget(id: string): Observable<{ barcode: string; results: Record<string, string> }> {
+    return this.http.post<{ barcode: string; results: Record<string, string> }>(`${this.base}/admin/targets/${id}/score`, {});
+  }
+
+  // ── Recognition ────────────────────────────────────────────────
+  getRecognitionKpis(weeks = 8): Observable<RecognitionKpis> {
+    return this.http.get<RecognitionKpis>(`${this.base}/admin/recognition/kpis`, { params: { weeks } });
+  }
+
+  getContributors(): Observable<{ rows: Contributor[] }> {
+    return this.http.get<{ rows: Contributor[] }>(`${this.base}/admin/recognition/contributors`);
+  }
+
+  getBadgeAwards(): Observable<{ rows: BadgeAward[] }> {
+    return this.http.get<{ rows: BadgeAward[] }>(`${this.base}/admin/recognition/awards`);
   }
 
   // ── Users & testers ──────────────────────────────────────────────

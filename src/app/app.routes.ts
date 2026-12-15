@@ -234,6 +234,16 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/apps/verdiq/users/users').then(m => m.Users),
       },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./pages/apps/verdiq/notifications/notifications').then(m => m.Notifications),
+      },
+      {
+        path: 'recognition',
+        loadComponent: () =>
+          import('./pages/apps/verdiq/recognition/recognition').then(m => m.Recognition),
+      },
     ],
   },
   {

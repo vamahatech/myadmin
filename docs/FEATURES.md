@@ -168,18 +168,20 @@ The first screen after signing in. It refreshes every minute while open.
 | Page | What you do there |
 |---|---|
 | **Overview** | Live data-health snapshot: products, additives, verdicts, users, categories |
-| **Coverage & gaps** | What's missing before the app can rely on cached data: the "add next" list |
+| **Coverage & gaps** | **Target list** tab (default): the baby-aisle products parents buy, paste a store-walk sheet, live status per product (covered / needs a verdict / no ingredients / not in catalog), 30-day demand, next step and **Score now**; coverage % overall, must-haves and by category. **Catalog gaps** tab: what's missing before the app can rely on cached data |
 | **Analytics** | Scan activity: scans per day, cache hits, most-scanned and not-found barcodes |
 | **Products** | Search the catalog by any field; filter to "missing nutrition"; add, edit, delete (type-to-confirm) |
 | **Additives (INS)** | The decode table behind additive warnings |
 | **Double standards** | India-vs-abroad recipe pairs; only verified pairs reach the app |
 | **Alternatives** | Homemade swaps and cleaner packaged picks for flagged products |
-| **Verdict review** | Every cached verdict with reason, citation, flags and additives; **recompute** or **override** (logged) |
-| **Submissions** | Parent-submitted products with label photos; **approve** (creates the product) or **reject** with a note |
+| **Verdict review** | Every cached verdict with reason, citation, flags and additives; **recompute** or **override** (logged). **Label changes** tab (`?tab=labels`): possible new recipes, catalog vs new label, Accept (re-score) / Dismiss; Export eval set |
+| **Submissions** | Parent-submitted products with label photos; editable label text and the **AI reading as editable fields** (corrections stored beside the AI's, both age bands scored on approve); "New recipe?" and "Parent edited the camera text" flags; **approve** or **reject** with a note |
 | **Reports** | Parent-reported data problems; mark valid or reject; jump to the product to fix it |
 | **Feedback** | General feedback from the app; mark read; reply by email |
 | **Ingest review** | Scraped e-commerce leads; check the source, attach the barcode, approve into the catalog |
 | **Users & testers** | Users, child age bands and the closed-test watchlist (inactive testers); create users, make/remove admin, delete |
+| **Recognition** | Tabs (`?tab=`): **Overview** (approval rate, review queue + oldest + trusted pending, share of active parents contributing, Founding Parent places left, weekly submitted-vs-approved chart and funnel table with median review time, holders per badge level, approvals from Label Detectives, card shares); **Contributors** (internal thank-you list: verified, pending, checks by others, reports, badges, Trusted; Review + Thank-by-email); **Recent awards**. Read-only — badges come from rules |
+| **Notifications** | Tabs (`?tab=`): **KPIs** (push reach, delivery, per-category open / scan-within-24h / opt-out-within-24h, sends per parent per week, cap hits, daily sent vs opened); **History** (every queued/sent/suppressed push, filter by status, category, email; row → parent's devices, prefs, last 50); **Campaigns** (weekly tips, announcements, recalls in en/hi/te; audience size; test to self; schedule needs Manager); **Jobs** (cron health, run history, Run now needs Manager) |
 
 All the list pages share one layout:
 - **summary cards** at the top

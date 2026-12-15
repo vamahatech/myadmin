@@ -99,6 +99,7 @@
                       }
                       <div class="min-w-0">
                         <button type="button" class="block font-medium truncate text-left hover:underline max-w-full" [title]="s.name || ''" (click)="$event.stopPropagation(); open(s)">{{ s.name || '(no name)' }}</button>
+                        @if (s.possible_reformulation) { <span class="badge badge-warning" title="Ingredients differ from the catalog's label">New recipe?</span> }
                         @if (s.brand) { <span class="block text-xs text-text2 truncate">{{ s.brand }}</span> }
                       </div>
                     </div>
@@ -111,6 +112,11 @@
                       <div class="flex items-center gap-2.5 min-w-0" [title]="email">
                         <span class="avatar" aria-hidden="true" [style.--avatar-color]="avatarColor(email)">{{ initials(email) }}</span>
                         <span class="truncate max-w-[14rem]">{{ email }}</span>
+                        @if (s.submitter_trusted) {
+                          <span class="badge badge-info" [title]="s.submitter_verified + ' products already verified — reviewed first'">Trusted</span>
+                        } @else if (s.submitter_verified) {
+                          <span class="text-xs text-text2 tabular-nums" title="Products from this parent already verified">{{ s.submitter_verified }} verified</span>
+                        }
                       </div>
                     } @else {
                       <span class="text-text2 italic">Deleted account</span>
@@ -141,7 +147,7 @@
           <div><dt class="text-text2">Weight</dt><dd>{{ s.weight || '—' }}</dd></div>
           <div><dt class="text-text2">Category</dt><dd>{{ s.category || '—' }}</dd></div>
           <div><dt class="text-text2">Received</dt><dd class="tabular-nums">{{ s.created_at | date: 'dd MMM yyyy, h:mm a' }}</dd></div>
-          <div class="col-span-2"><dt class="text-text2">Submitted by</dt><dd class="truncate">{{ s.submitter_email || 'Deleted account' }}</dd></div>
+          <div class="col-span-2"><dt class="text-text2">Submitted by</dt><dd class="truncate">{{ s.submitter_email || 'Deleted account' }}@if (s.submitter_verified) { · {{ s.submitter_verified }} verified before }</dd></div>
         </dl>
 
         @if (s.images?.length) {
@@ -155,10 +161,66 @@
           </div>
         }
 
+        @if (s.possible_reformulation) {
+          <div class="rounded-lg border border-warning bg-surface p-3 text-sm" role="note">
+            <p class="font-semibold">Possible new recipe: only {{ (s.label_similarity ?? 0) * 100 | number: '1.0-0' }}% of the ingredients match the catalog.</p>
+            <p class="text-text2 mt-1">Check the photo's date or pack. Approving makes this label the catalog's and re-scores both age bands. Parents who checked it get an alert if the verdict gets stricter.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+              <div><p class="field-label">Catalog label now</p><p class="text-xs whitespace-pre-wrap break-words">{{ s.catalog_ingredients }}</p></div>
+              <div><p class="field-label">This submission</p><p class="text-xs whitespace-pre-wrap break-words">{{ s.ingredients }}</p></div>
+            </div>
+          </div>
+        }
+
         @if (s.ingredients) {
           <div>
-            <p class="field-label">Ingredients</p>
-            <blockquote class="rounded-lg border border-border bg-surface p-3 text-sm whitespace-pre-wrap break-words">{{ s.ingredients }}</blockquote>
+            <p class="field-label">Label text
+              @if (s.ingredients_edited) { <span class="badge badge-info ml-1">Parent edited the camera text</span> }
+            </p>
+            @if (s.status === 'pending' && canReview()) {
+              <textarea class="input text-sm" rows="4" maxlength="4000" [value]="labelText()" (input)="labelText.set($any($event.target).value)"></textarea>
+              <p class="field-help">Fix OCR slips here. The catalog gets this text.</p>
+            } @else {
+              <blockquote class="rounded-lg border border-border bg-surface p-3 text-sm whitespace-pre-wrap break-words">{{ s.ingredients }}</blockquote>
+            }
+            @if (s.ingredients_edited && s.ocr_raw) {
+              <details class="mt-1 text-xs"><summary class="cursor-pointer text-text2">What the camera read</summary>
+                <p class="whitespace-pre-wrap break-words mt-1">{{ s.ocr_raw }}</p>
+              </details>
+            }
+          </div>
+        }
+
+        @if (s.status === 'pending' && s.barcode && s.ingredients) {
+          <div class="rounded-lg border border-border p-3">
+            <p class="field-label">AI reading of this label
+              @if (changedFields().length) { <span class="badge badge-warning ml-1">{{ changedFields().length }} corrected</span> }
+            </p>
+            @if (analysisLoading()) {
+              <app-skeleton [count]="3" />
+            } @else if (reading(); as r) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <label class="flex items-center gap-2" [class.font-semibold]="isChanged('hasAddedSugar')">
+                  <input type="checkbox" [checked]="r.hasAddedSugar" [disabled]="!canReview()" (change)="patchReading({ hasAddedSugar: $any($event.target).checked })" /> Added sugar
+                </label>
+                <label class="flex items-center gap-2" [class.font-semibold]="isChanged('hasAddedSalt')">
+                  <input type="checkbox" [checked]="r.hasAddedSalt" [disabled]="!canReview()" (change)="patchReading({ hasAddedSalt: $any($event.target).checked })" /> Added salt
+                </label>
+                <label class="flex flex-col gap-1"><span class="field-label" [class.text-warning]="isChanged('insCodes')">INS codes</span>
+                  <input class="input" [value]="r.insCodes" [disabled]="!canReview()" placeholder="e.g. 322, 471" (input)="patchReading({ insCodes: $any($event.target).value })" /></label>
+                <label class="flex flex-col gap-1"><span class="field-label" [class.text-warning]="isChanged('allergens')">Allergens</span>
+                  <input class="input" [value]="r.allergens" [disabled]="!canReview()" placeholder="e.g. Milk, Wheat" (input)="patchReading({ allergens: $any($event.target).value })" /></label>
+                <label class="flex flex-col gap-1"><span class="field-label" [class.text-warning]="isChanged('addedSugarEnergyPercent')">Added sugar, % of energy</span>
+                  <input class="input" inputmode="decimal" [value]="r.addedSugarEnergyPercent" [disabled]="!canReview()" (input)="patchReading({ addedSugarEnergyPercent: $any($event.target).value })" /></label>
+                <label class="flex flex-col gap-1"><span class="field-label" [class.text-warning]="isChanged('sodiumMgPer100')">Sodium, mg per 100 g</span>
+                  <input class="input" inputmode="decimal" [value]="r.sodiumMgPer100" [disabled]="!canReview()" (input)="patchReading({ sodiumMgPer100: $any($event.target).value })" /></label>
+                <label class="flex flex-col gap-1 sm:col-span-2"><span class="field-label" [class.text-warning]="isChanged('ingredients')">Ingredients as read (one per line)</span>
+                  <textarea class="input text-xs" rows="4" [value]="r.ingredients" [disabled]="!canReview()" (input)="patchReading({ ingredients: $any($event.target).value })"></textarea></label>
+              </div>
+              <p class="field-help mt-2">Correct anything the AI got wrong. The AI's original is kept, your fixes are stored beside it and both age bands are scored from your version. No new AI call is made when the parent's scan already read this label.</p>
+            } @else {
+              <p class="text-sm text-text2">No AI reading for this exact label yet. Approving reads it once, then scores both age bands.</p>
+            }
           </div>
         }
         @if (s.note) {
@@ -176,7 +238,7 @@
             </label>
             <div class="flex flex-wrap items-center justify-end gap-2">
               <button type="button" class="btn btn-ghost danger" [disabled]="busy()" (click)="decide('reject')">Reject</button>
-              <button type="button" class="btn" [disabled]="busy()" (click)="decide('approve')">{{ busy() ? 'Working…' : 'Approve → create product' }}</button>
+              <button type="button" class="btn" [disabled]="busy()" (click)="decide('approve')">{{ busy() ? 'Working…' : changedFields().length ? 'Approve with ' + changedFields().length + ' correction(s)' : 'Approve → create product' }}</button>
             </div>
           } @else {
             <p class="text-sm text-text2">View only: reviewing needs the Editor role.</p>

@@ -1,0 +1,196 @@
+<div class="page">
+  <app-page-header title="Recognition">
+    <span pageDescription>Badges for verified contributions. Watch the approval rate: if it falls while submissions rise, badges are encouraging rushed data.</span>
+    <div class="segmented" role="tablist" aria-label="Section">
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'overview'" (click)="setTab('overview')"><app-icon name="bar-chart" [size]="14" /> Overview</button>
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'contributors'" (click)="setTab('contributors')"><app-icon name="users" [size]="14" /> Contributors</button>
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'awards'" (click)="setTab('awards')"><app-icon name="star" [size]="14" /> Recent awards</button>
+    </div>
+  </app-page-header>
+
+  @if (error()) {
+    <div class="card state error" role="alert">{{ error() }}</div>
+  }
+
+  <!-- ── Overview ─────────────────────────────────────────────────── -->
+  @if (tab() === 'overview') {
+    @if (kpis(); as k) {
+      <div class="kpi-grid" aria-label="Contribution health">
+        <app-kpi-card label="Approval rate" [value]="k.totals.approvalRatePct ?? 0" icon="check-circle" color="var(--color-success)"
+          [footer]="k.totals.approved + ' approved of ' + k.totals.submitted + ' submitted · ' + k.weeks + ' weeks'" />
+        <app-kpi-card label="Waiting for review" [value]="k.queue.pending" icon="inbox" color="var(--color-warning)"
+          [footer]="'Oldest ' + k.queue.oldestHours + ' h · ' + k.queue.trustedPending + ' from trusted parents'"
+          link="/apps/verdiq/submissions" />
+        <app-kpi-card label="Active parents contributing" [value]="k.reach.contributing" icon="users" color="var(--color-blue)"
+          [footer]="(k.reach.contributingPct ?? 0) + '% of ' + k.reach.active7 + ' active this week'" />
+        <app-kpi-card label="Founding Parents" [value]="k.founding.awarded" icon="star" color="var(--color-primary)"
+          [footer]="k.founding.remaining + ' of ' + k.founding.limit + ' places left'" />
+      </div>
+
+      <div class="cols">
+        <div class="card panel">
+          <h2>Submitted per week</h2>
+          @if (k.funnel.length === 0) {
+            <app-empty-state icon="inbox" title="No submissions in this window" />
+          } @else {
+            <div class="trend">
+              @for (w of k.funnel; track w.week) {
+                <div class="trend-col" [title]="'Week of ' + w.week + ': ' + w.submitted + ' submitted, ' + w.approved + ' approved, ' + w.rejected + ' rejected'">
+                  <div class="trend-bar" [style.height]="barHeight(w.submitted)">
+                    <div class="trend-hits" [style.height.%]="w.submitted ? (w.approved / w.submitted) * 100 : 0"></div>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="trend-legend">
+              <span><i class="sw total"></i>submitted</span>
+              <span><i class="sw hits"></i>approved</span>
+            </div>
+          }
+          <div class="segmented mt-3" role="group" aria-label="Window">
+            <button type="button" [attr.aria-pressed]="weeks() === 8" (click)="setWeeks(8)">8 weeks</button>
+            <button type="button" [attr.aria-pressed]="weeks() === 12" (click)="setWeeks(12)">12 weeks</button>
+            <button type="button" [attr.aria-pressed]="weeks() === 26" (click)="setWeeks(26)">26 weeks</button>
+          </div>
+        </div>
+
+        <div class="card panel">
+          <h2>Do badges bring good data?</h2>
+          <table class="mini-table">
+            <tbody>
+              <tr><td>Approvals from Label Detectives (30 days)</td><td class="num">{{ k.approvalsFromHolders30d.pct ?? '—' }}%</td></tr>
+              <tr><td>Cards shared (7 / 30 days)</td><td class="num">{{ k.shares.last7 | number }} / {{ k.shares.last30 | number }}</td></tr>
+              <tr><td>Cards shared (all time)</td><td class="num">{{ k.shares.total | number }}</td></tr>
+            </tbody>
+          </table>
+          <p class="field-help mt-2">Badges only arrive after approval, so review time is the lever. Keep it under 48 h; trusted parents (10+ verified) are listed first in Submissions.</p>
+        </div>
+      </div>
+
+      <section class="card overflow-hidden" aria-label="Weekly funnel">
+        <div class="card-toolbar"><h2 class="text-base font-semibold">Weekly funnel</h2></div>
+        <div class="table-scroll">
+          <table class="data-table is-compact">
+            <thead><tr><th>Week of</th><th class="text-right">Submitted</th><th class="text-right">Approved</th><th class="text-right">Rejected</th><th class="text-right">Approval rate</th><th class="text-right">Contributors</th><th class="text-right">Median review</th></tr></thead>
+            <tbody>
+              @for (w of k.funnel; track w.week) {
+                <tr>
+                  <td class="tabular-nums">{{ w.week | date: 'dd MMM' }}</td>
+                  <td class="text-right tabular-nums">{{ w.submitted | number }}</td>
+                  <td class="text-right tabular-nums">{{ w.approved | number }}</td>
+                  <td class="text-right tabular-nums">{{ w.rejected | number }}</td>
+                  <td class="text-right tabular-nums">{{ approvalRate(w) }}</td>
+                  <td class="text-right tabular-nums">{{ w.contributors | number }}</td>
+                  <td class="text-right tabular-nums" [class.text-danger]="(w.median_review_hours ?? 0) > 48">{{ w.median_review_hours === null ? '—' : w.median_review_hours + ' h' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="text-text2">No submissions yet.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card overflow-hidden" aria-label="Badge holders">
+        <div class="card-toolbar"><h2 class="text-base font-semibold">Badge holders by level</h2></div>
+        <div class="table-scroll">
+          <table class="data-table is-compact">
+            <thead><tr><th>Badge</th><th>Level</th><th>Needs</th><th class="text-right">Parents</th></tr></thead>
+            <tbody>
+              @for (key of ladderKeys; track key) {
+                @for (l of k.ladders[key]; track l.tier) {
+                  <tr>
+                    <td>{{ l.tier === 1 ? badgeLabel[key] : '' }}</td>
+                    <td>Level {{ l.tier }}</td>
+                    <td class="text-text2">{{ l.min | number }} {{ ladderUnit[key] }}</td>
+                    <td class="text-right tabular-nums">{{ l.holders | number }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else if (!error()) {
+      <app-skeleton variant="stats" [count]="4" />
+    }
+  }
+
+  <!-- ── Contributors (internal only — the app has no leaderboard) ── -->
+  @if (tab() === 'contributors') {
+    <section class="card overflow-hidden" aria-label="Contributors">
+      <div class="card-toolbar">
+        <div class="card-toolbar__group">
+          <h2 class="text-base font-semibold">Contributors</h2>
+          <span class="text-xs text-text2">Internal list for thank-yous. Parents never see a ranking.</span>
+        </div>
+        <label class="search-field">
+          <span class="sr-only">Search contributors</span>
+          <app-icon name="search" [size]="16" />
+          <input type="search" class="input" placeholder="Name or email" (input)="query.set($any($event.target).value)" />
+        </label>
+      </div>
+      @if (!contributors()) {
+        <div class="p-4"><app-skeleton [count]="6" /></div>
+      } @else if (filteredContributors().length === 0) {
+        <app-empty-state icon="users" title="No contributors yet" body="Parents who add products from the app appear here once they submit." />
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table is-compact">
+            <thead><tr><th>Parent</th><th class="text-right">Verified</th><th class="text-right">Pending</th><th class="text-right">Checks by others</th><th class="text-right">Reports accepted</th><th>Badges</th><th></th></tr></thead>
+            <tbody>
+              @for (c of filteredContributors(); track c.id) {
+                <tr>
+                  <td>
+                    <span class="font-medium">{{ c.display_name || c.email }}</span>
+                    @if (c.trusted) { <span class="badge badge-info ml-1">Trusted</span> }
+                    @if (c.display_name) { <span class="text-xs text-text2 block">{{ c.email }}</span> }
+                  </td>
+                  <td class="text-right tabular-nums">{{ c.verified | number }}</td>
+                  <td class="text-right tabular-nums">{{ c.pending | number }}</td>
+                  <td class="text-right tabular-nums">{{ c.checks_by_others | number }}</td>
+                  <td class="text-right tabular-nums">{{ c.accepted_reports | number }}</td>
+                  <td>
+                    @for (b of topBadges(c.badges); track b.key) { <span class="badge badge-neutral mr-1 mb-1">{{ badgeName(b) }}</span> }
+                  </td>
+                  <td class="text-right whitespace-nowrap">
+                    @if (c.pending) { <a class="btn btn-ghost btn-sm" routerLink="/apps/verdiq/submissions">Review</a> }
+                    <a class="btn btn-secondary btn-sm" [href]="thankLink(c)"><app-icon name="message" [size]="14" /> Thank</a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ── Recent awards ───────────────────────────────────────────── -->
+  @if (tab() === 'awards') {
+    <section class="card overflow-hidden" aria-label="Recent awards">
+      <div class="card-toolbar"><h2 class="text-base font-semibold">Recent awards</h2></div>
+      @if (!awards()) {
+        <div class="p-4"><app-skeleton [count]="6" /></div>
+      } @else if (awards()!.length === 0) {
+        <app-empty-state icon="star" title="No badges awarded yet" body="Run the badges job once (Notifications › Jobs) to backfill Founding Parents before launch." />
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table is-compact">
+            <thead><tr><th>Parent</th><th>Badge</th><th>Awarded</th><th>Seen in app</th></tr></thead>
+            <tbody>
+              @for (a of awards(); track a.user_id + a.key + a.tier) {
+                <tr>
+                  <td class="truncate max-w-[16rem]" [title]="a.email">{{ a.email }}</td>
+                  <td>{{ badgeName(a) }}</td>
+                  <td class="text-text2 tabular-nums whitespace-nowrap">{{ a.awarded_at | date: 'dd MMM, HH:mm' }}</td>
+                  <td class="text-text2 tabular-nums whitespace-nowrap">{{ a.seen_at ? (a.seen_at | date: 'dd MMM, HH:mm') : 'not yet' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>

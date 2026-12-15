@@ -1,0 +1,151 @@
+@if (error()) {
+  <div class="card state error" role="alert">{{ error() }}</div>
+}
+
+@if (data(); as d) {
+  <div class="kpi-grid" aria-label="Target coverage">
+    <app-kpi-card label="Target coverage" [value]="d.summary.coveragePct ?? 0" icon="target" color="var(--color-success)"
+      [footer]="d.summary.covered + ' of ' + d.summary.total + ' products answer a scan today (%)'" />
+    <app-kpi-card label="Must-have coverage" [value]="d.summary.mustHave.pct ?? 0" icon="star" color="var(--color-primary)"
+      [footer]="d.summary.mustHave.covered + ' of ' + d.summary.mustHave.total + ' priority-1 products (%)'" />
+    <app-kpi-card label="Not in catalog" [value]="d.summary.byStatus.missing" icon="package" color="var(--color-danger)"
+      footer="Add them in Products" />
+    <app-kpi-card label="Fixable now" [value]="d.summary.byStatus.unscored + d.summary.byStatus.no_ingredients" icon="check-circle" color="var(--color-warning)"
+      [footer]="d.summary.byStatus.unscored + ' need a verdict · ' + d.summary.byStatus.no_ingredients + ' need ingredients'" />
+  </div>
+
+  @if (d.summary.byCategory.length) {
+    <div class="card panel">
+      <h2>By category</h2>
+      <table class="mini-table">
+        <thead><tr><th>Category</th><th class="num">Covered</th><th class="num">Targets</th><th class="num">%</th></tr></thead>
+        <tbody>
+          @for (c of d.summary.byCategory; track c.category) {
+            <tr><td>{{ c.category }}</td><td class="num">{{ c.covered }}</td><td class="num">{{ c.total }}</td><td class="num">{{ c.pct ?? 0 }}%</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  <section class="card overflow-hidden" aria-label="Target products">
+    <div class="card-toolbar">
+      <div class="card-toolbar__group">
+        <h2 class="text-base font-semibold">Target products</h2>
+        <span class="badge badge-neutral tabular-nums">{{ rows().length | number }}</span>
+      </div>
+      <div class="card-toolbar__group">
+        <label class="select-field">
+          <span class="sr-only">Status</span>
+          <select class="input" (change)="status.set($any($event.target).value)">
+            <option value="all">All statuses</option>
+            @for (s of statuses; track s) { <option [value]="s">{{ statusLabel[s] }}</option> }
+          </select>
+          <app-icon name="chevron-down" [size]="16" />
+        </label>
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" [checked]="mustHaveOnly()" (change)="mustHaveOnly.set($any($event.target).checked)" /> Must-have only
+        </label>
+        <label class="search-field">
+          <span class="sr-only">Search targets</span>
+          <app-icon name="search" [size]="16" />
+          <input type="search" class="input" placeholder="Name, brand or barcode" (input)="query.set($any($event.target).value)" />
+        </label>
+        @if (canEdit()) {
+          <button type="button" class="btn btn-secondary btn-sm" (click)="pasting.set(true)">Paste a sheet</button>
+          <button type="button" class="btn btn-sm" (click)="openAdd()"><app-icon name="plus" [size]="14" /> Add</button>
+        }
+      </div>
+    </div>
+
+    @if (d.rows.length === 0) {
+      <app-empty-state icon="target" title="No target products yet"
+        body="List the baby-aisle products parents actually buy (store walks, brand sites, unfound scans). Coverage is measured against this list, not catalog size.">
+        @if (canEdit()) { <button type="button" class="btn btn-secondary btn-sm" (click)="pasting.set(true)">Paste a sheet</button> }
+      </app-empty-state>
+    } @else if (rows().length === 0) {
+      <app-empty-state icon="search" title="Nothing matches these filters" />
+    } @else {
+      <div class="table-scroll">
+        <table class="data-table is-compact">
+          <thead>
+            <tr><th>Product</th><th>Barcode</th><th>Priority</th><th>Status</th><th class="text-right">Scans 30d</th><th>Next step</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.id) {
+              <tr>
+                <td class="min-w-[14rem]">
+                  <span class="font-medium">{{ r.name }}</span>
+                  <span class="text-xs text-text2 block">{{ meta(r) }}</span>
+                </td>
+                <td class="tabular-nums">{{ r.barcode || '—' }}</td>
+                <td>{{ r.priority === 1 ? 'Must have' : r.priority === 2 ? 'Normal' : 'Later' }}</td>
+                <td><span [class]="'badge ' + statusTone[r.status]">{{ statusLabel[r.status] }}</span></td>
+                <td class="text-right tabular-nums" [class.font-semibold]="r.scans30 > 0 && r.status !== 'covered'">{{ r.scans30 | number }}</td>
+                <td class="text-sm text-text2 max-w-[18rem]">
+                  {{ nextStep(r) }}
+                  @if (r.status === 'missing' && r.pending_submission) { <a class="text-primary" routerLink="/apps/verdiq/submissions"> Open</a> }
+                  @if (r.status === 'missing' && !r.pending_submission && r.pending_ingest) { <a class="text-primary" routerLink="/apps/verdiq/ingest"> Open</a> }
+                </td>
+                <td class="text-right whitespace-nowrap">
+                  @if (r.status === 'unscored' && canEdit()) {
+                    <button type="button" class="btn btn-secondary btn-sm" [disabled]="busyId() === r.id" (click)="score(r)">{{ busyId() === r.id ? 'Scoring…' : 'Score now' }}</button>
+                  }
+                  @if (canEdit()) { <button type="button" class="btn btn-ghost btn-sm" (click)="openEdit(r)">Edit</button> }
+                  @if (canManage()) {
+                    <button type="button" class="btn btn-ghost btn-sm" [disabled]="busyId() === r.id" (click)="remove(r)" [attr.aria-label]="'Remove ' + r.name"><app-icon name="trash" [size]="14" /></button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+} @else if (!error()) {
+  <app-skeleton variant="stats" [count]="4" />
+}
+
+<app-modal [open]="!!editing()" [title]="editing()?.id ? 'Edit target' : 'Add target product'" (closed)="editing.set(null)">
+  @if (editing(); as e) {
+    <div class="flex flex-col gap-3">
+      <label class="flex flex-col gap-1"><span class="field-label">Name</span>
+        <input class="input" [value]="e.form.name" (input)="patchForm({ name: $any($event.target).value })" /></label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="flex flex-col gap-1"><span class="field-label">Barcode (from the pack)</span>
+          <input class="input tabular-nums" inputmode="numeric" [value]="e.form.barcode ?? ''" (input)="patchForm({ barcode: $any($event.target).value })" /></label>
+        <label class="flex flex-col gap-1"><span class="field-label">Priority</span>
+          <select class="input" (change)="patchForm({ priority: $any(+$any($event.target).value) })">
+            <option value="1" [selected]="e.form.priority === 1">Must have at launch</option>
+            <option value="2" [selected]="e.form.priority === 2">Normal</option>
+            <option value="3" [selected]="e.form.priority === 3">Later</option>
+          </select></label>
+        <label class="flex flex-col gap-1"><span class="field-label">Brand</span>
+          <input class="input" [value]="e.form.brand ?? ''" (input)="patchForm({ brand: $any($event.target).value })" /></label>
+        <label class="flex flex-col gap-1"><span class="field-label">Category</span>
+          <input class="input" placeholder="e.g. Infant cereal" [value]="e.form.category ?? ''" (input)="patchForm({ category: $any($event.target).value })" /></label>
+      </div>
+      <label class="flex flex-col gap-1"><span class="field-label">Where it came from</span>
+        <input class="input" placeholder="e.g. DMart baby aisle, Oct 2026" [value]="e.form.source ?? ''" (input)="patchForm({ source: $any($event.target).value })" /></label>
+      @if (formError(); as why) { <p class="text-sm text-danger">{{ why }}</p> }
+      <div class="flex justify-end gap-2">
+        <button type="button" class="btn btn-ghost btn-sm" (click)="editing.set(null)">Cancel</button>
+        <button type="button" class="btn btn-sm" [disabled]="saving() || !!formError()" (click)="saveForm()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+      </div>
+    </div>
+  }
+</app-modal>
+
+<app-modal [open]="pasting()" title="Paste a store-walk sheet" (closed)="pasting.set(false)">
+  <div class="flex flex-col gap-3">
+    <p class="text-sm">One product per line: <code>barcode, name, brand, category, priority</code>. Copy straight from Google Sheets or Excel (tabs work). Barcode can be blank; priority 1 = must have, 3 = later.</p>
+    <textarea class="input font-mono text-xs" rows="10" placeholder="8901058000290, Cerelac Wheat Apple, Nestle, Infant cereal, 1"
+      [value]="sheet()" (input)="sheet.set($any($event.target).value)"></textarea>
+    <p class="field-help">{{ parsed().rows.length }} ready to add{{ parsed().bad ? ' · ' + parsed().bad + ' lines skipped (missing name or bad barcode)' : '' }}. Barcodes already on the list are skipped.</p>
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn btn-ghost btn-sm" (click)="pasting.set(false)">Cancel</button>
+      <button type="button" class="btn btn-sm" [disabled]="saving() || !parsed().rows.length" (click)="importSheet()">{{ saving() ? 'Adding…' : 'Add ' + parsed().rows.length }}</button>
+    </div>
+  </div>
+</app-modal>

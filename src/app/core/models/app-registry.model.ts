@@ -70,6 +70,8 @@ export const APP_REGISTRY: AppTile[] = [
       { label: 'Feedback', icon: 'message', path: 'feedback', group: 'Moderation' },
       { label: 'Ingest review', icon: 'cart', path: 'ingest', group: 'Moderation' },
       { label: 'Users & testers', icon: 'users', path: 'users', group: 'Admin' },
+      { label: 'Recognition', icon: 'star', path: 'recognition', group: 'Insights' },
+      { label: 'Notifications', icon: 'bell', path: 'notifications', group: 'Admin' },
     ],
   },
   {

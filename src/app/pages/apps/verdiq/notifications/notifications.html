@@ -1,0 +1,443 @@
+<div class="page">
+  <app-page-header title="Notifications">
+    <span pageDescription>Push to parents. At most 3 a week each, never 9 pm–8 am IST; safety alerts skip the cap.</span>
+    <div class="segmented" role="tablist" aria-label="Section">
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'kpis'" (click)="setTab('kpis')"><app-icon name="bar-chart" [size]="14" /> KPIs</button>
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'history'" (click)="setTab('history')"><app-icon name="inbox" [size]="14" /> History</button>
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'campaigns'" (click)="setTab('campaigns')"><app-icon name="message" [size]="14" /> Campaigns</button>
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'jobs'" (click)="setTab('jobs')"><app-icon name="activity" [size]="14" /> Jobs</button>
+    </div>
+  </app-page-header>
+
+  <!-- ── KPIs ─────────────────────────────────────────────────────── -->
+  @if (tab() === 'kpis') {
+    <div class="flex items-center justify-between gap-3">
+      <div class="segmented" role="group" aria-label="Date range">
+        <button type="button" [attr.aria-pressed]="days() === 7" (click)="setDays(7)">7d</button>
+        <button type="button" [attr.aria-pressed]="days() === 30" (click)="setDays(30)">30d</button>
+        <button type="button" [attr.aria-pressed]="days() === 90" (click)="setDays(90)">90d</button>
+      </div>
+      <button type="button" class="btn btn-ghost" (click)="loadKpis()" [disabled]="kpisLoading()"><app-icon name="refresh" [size]="16" /> Refresh</button>
+    </div>
+
+    @if (kpisError()) {
+      <div class="card state error" role="alert">{{ kpisError() }}</div>
+    } @else if (!kpis()) {
+      <app-skeleton variant="stats" [count]="4" />
+    } @else {
+      @let k = kpis()!;
+      <div class="kpi-grid" aria-label="Reach and delivery">
+        <app-kpi-card label="Push reach · 7d actives" [value]="k.reach.pushEnabled7" icon="bell" color="var(--color-blue)"
+          [footer]="(k.reach.pushReachPct ?? 0) + '% of ' + k.reach.active7 + ' active parents'" />
+        <app-kpi-card label="Delivered" [value]="k.delivery.byStatus.sent" icon="check-circle" color="var(--color-success)"
+          [footer]="k.delivery.successPct === null ? 'Nothing sent yet' : k.delivery.successPct + '% delivery success'" />
+        <app-kpi-card label="Failed" [value]="k.delivery.byStatus.failed" icon="alert-triangle" color="var(--color-danger)"
+          [footer]="k.delivery.invalidTokens + ' uninstalled / invalid tokens'" />
+        <app-kpi-card label="Per parent / week" [value]="k.fatigue.avgPerUserWeek" icon="activity" color="var(--color-warning)"
+          [footer]="'p95 ' + k.fatigue.p95PerUserWeek + ' · cap 3 · ' + k.fatigue.usersHitCap + ' hit the cap'" />
+      </div>
+
+      <div class="cols">
+        <div class="card panel">
+          <h2>Sent per day</h2>
+          @if (k.series.length === 0) {
+            <app-empty-state icon="bell" title="Nothing sent in this window" />
+          } @else {
+            <div class="trend">
+              @for (pt of k.series; track pt.day) {
+                <div class="trend-col" [title]="pt.day + ': ' + pt.sent + ' sent, ' + pt.opened + ' opened'">
+                  <div class="trend-bar" [style.height]="barHeight(pt.sent)">
+                    <div class="trend-hits" [style.height.%]="pt.sent ? (pt.opened / pt.sent) * 100 : 0"></div>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="trend-legend">
+              <span><i class="sw total"></i>sent</span>
+              <span><i class="sw hits"></i>opened</span>
+            </div>
+          }
+        </div>
+
+        <div class="card panel">
+          <h2>Why notifications didn't go out</h2>
+          <table class="mini-table">
+            <thead><tr><th>Reason</th><th class="num">Count</th></tr></thead>
+            <tbody>
+              @for (r of k.delivery.suppressedByReason | keyvalue; track r.key) {
+                <tr><td>{{ suppressLabel(r.key) }}</td><td class="num">{{ r.value | number }}</td></tr>
+              } @empty {
+                <tr><td colspan="2" class="text-text2">Nothing suppressed.</td></tr>
+              }
+              <tr><td>Waiting for 8 am (deferred)</td><td class="num">{{ k.delivery.byStatus.deferred | number }}</td></tr>
+              <tr><td>Queued</td><td class="num">{{ k.delivery.byStatus.queued | number }}</td></tr>
+            </tbody>
+          </table>
+          <h2 class="mt-4">OS permission</h2>
+          <table class="mini-table">
+            <tbody>
+              <tr><td>Granted</td><td class="num">{{ k.reach.permission.granted ?? 0 | number }}</td></tr>
+              <tr><td>Denied</td><td class="num">{{ k.reach.permission.denied ?? 0 | number }}</td></tr>
+              <tr><td>Not asked yet</td><td class="num">{{ k.reach.permission.unknown ?? 0 | number }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <section class="card overflow-hidden" aria-label="Engagement by category">
+        <div class="card-toolbar"><h2 class="text-base font-semibold">Engagement by category</h2></div>
+        <div class="table-scroll">
+          <table class="data-table is-compact">
+            <thead>
+              <tr>
+                <th>Category</th><th class="text-right">Sent</th><th class="text-right">Open rate</th>
+                <th class="text-right">Median to open</th><th class="text-right">Scanned ≤24h</th>
+                <th class="text-right">Engaged ≤48h</th><th class="text-right">Opted out ≤24h</th>
+                <th class="text-right">Opted out (total)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of k.engagement; track c.category) {
+                <tr>
+                  <td>{{ categoryLabel[c.category] }}</td>
+                  <td class="text-right tabular-nums">{{ c.sent | number }}</td>
+                  <td class="text-right tabular-nums" [class]="rateTone('open', c.openRatePct)">{{ c.openRatePct ?? '—' }}%</td>
+                  <td class="text-right tabular-nums">{{ c.medianMinutesToOpen === null ? '—' : c.medianMinutesToOpen + ' min' }}</td>
+                  <td class="text-right tabular-nums">{{ c.scan24hPct ?? '—' }}%</td>
+                  <td class="text-right tabular-nums">{{ c.engaged48hPct ?? '—' }}%</td>
+                  <td class="text-right tabular-nums" [class]="rateTone('optout', c.optOut24hPct)">{{ c.optOut24hPct ?? '—' }}%</td>
+                  <td class="text-right tabular-nums">{{ k.reach.optOutsByCategory[c.category] ?? 0 | number }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8"><app-empty-state icon="bell" title="No notifications sent in this window" /></td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="field-help px-4 pb-3">Opted out ≤24h is the annoyance signal: above 5% for a category, send less of it.</p>
+      </section>
+    }
+  }
+
+  <!-- ── History ──────────────────────────────────────────────────── -->
+  @if (tab() === 'history') {
+    <section class="card overflow-hidden" aria-label="Notification history">
+      <div class="card-toolbar">
+        <div class="card-toolbar__group">
+          <h2 class="text-base font-semibold">Delivery history</h2>
+          @if (history(); as h) { <span class="badge badge-neutral tabular-nums">{{ h.total | number }}</span> }
+        </div>
+        <div class="card-toolbar__group">
+          <label class="select-field">
+            <span class="sr-only">Status</span>
+            <select class="input" (change)="setStatusFilter($any($event.target).value)">
+              @for (s of statuses; track s) {
+                <option [value]="s" [selected]="statusFilter() === s">{{ s === 'all' ? 'All statuses' : s }}</option>
+              }
+            </select>
+            <app-icon name="chevron-down" [size]="16" />
+          </label>
+          <label class="select-field">
+            <span class="sr-only">Category</span>
+            <select class="input" (change)="setCategoryFilter($any($event.target).value)">
+              <option value="all">All categories</option>
+              @for (c of categories; track c) { <option [value]="c">{{ categoryLabel[c] }}</option> }
+            </select>
+            <app-icon name="chevron-down" [size]="16" />
+          </label>
+          <label class="search-field">
+            <span class="sr-only">Parent email</span>
+            <app-icon name="search" [size]="16" />
+            <input type="search" class="input" placeholder="Parent email" (input)="onEmailSearch($any($event.target).value)" />
+          </label>
+        </div>
+      </div>
+
+      @if (historyError()) {
+        <div class="state error p-4" role="alert">{{ historyError() }}</div>
+      } @else if (historyLoading() && !history()) {
+        <div class="p-4"><app-skeleton [count]="8" /></div>
+      } @else if (history(); as h) {
+        @if (h.rows.length === 0) {
+          <app-empty-state icon="bell" title="No notifications match" body="Notifications appear here as soon as they are queued." />
+        } @else {
+          <div class="table-scroll" [class.opacity-60]="historyLoading()">
+            <table class="data-table is-compact">
+              <thead><tr><th>Parent</th><th>Notification</th><th>Category</th><th>Status</th><th>Created</th><th>Opened</th></tr></thead>
+              <tbody>
+                @for (r of h.rows; track r.id) {
+                  <tr class="cursor-pointer" (click)="openRow(r)">
+                    <td class="truncate max-w-[14rem]" [title]="r.user_email">{{ r.user_email }}</td>
+                    <td class="min-w-[16rem] max-w-[30rem]"><span class="font-medium">{{ r.title }}</span><br /><span class="text-text2 text-sm line-clamp-1">{{ r.body }}</span></td>
+                    <td class="whitespace-nowrap">{{ categoryLabel[r.category] }}</td>
+                    <td class="whitespace-nowrap">
+                      <span [class]="'badge ' + statusTone(r.status)">{{ r.status }}</span>
+                      @if (r.suppress_reason) { <span class="text-text2 text-xs block">{{ suppressLabel(r.suppress_reason) }}</span> }
+                    </td>
+                    <td class="text-text2 tabular-nums whitespace-nowrap" [title]="r.created_at | date: 'medium'">{{ r.created_at | date: 'dd MMM, HH:mm' }}</td>
+                    <td class="text-text2 tabular-nums whitespace-nowrap">{{ r.opened_at ? (r.opened_at | date: 'dd MMM, HH:mm') : '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-pagination [page]="page()" [pageSize]="pageSize" [total]="h.total" (pageChange)="setPage($event)" />
+        }
+      }
+    </section>
+  }
+
+  <!-- ── Campaigns ────────────────────────────────────────────────── -->
+  @if (tab() === 'campaigns') {
+    <section class="card overflow-hidden" aria-label="Campaigns">
+      <div class="card-toolbar">
+        <div class="card-toolbar__group"><h2 class="text-base font-semibold">Campaigns</h2></div>
+        <div class="card-toolbar__group">
+          @if (canEdit()) {
+            <button type="button" class="btn btn-sm" (click)="newCampaign()"><app-icon name="plus" [size]="14" /> New campaign</button>
+          }
+        </div>
+      </div>
+      @if (campaignsLoading() && !campaigns()) {
+        <div class="p-4"><app-skeleton [count]="5" /></div>
+      } @else if ((campaigns() ?? []).length === 0) {
+        <app-empty-state icon="message" title="No campaigns yet" body="Weekly label tips (Sundays 10 am), announcements and recalls are written here and scheduled." />
+      } @else {
+        <div class="table-scroll">
+          <table class="data-table is-compact">
+            <thead><tr><th>Title</th><th>Type</th><th>Audience</th><th>Status</th><th>When</th><th class="text-right">Sent</th><th class="text-right">Opened</th><th></th></tr></thead>
+            <tbody>
+              @for (c of campaigns(); track c.id) {
+                <tr>
+                  <td class="font-medium max-w-[22rem] truncate" [title]="c.title.en">{{ c.title.en }}</td>
+                  <td>{{ c.category === 'safety' ? 'Recall' : c.category === 'tips' ? 'Weekly tip' : 'Announcement' }}</td>
+                  <td class="whitespace-nowrap">{{ audienceText(c.audience) }}</td>
+                  <td><span [class]="'badge ' + campaignTone(c.status)">{{ c.status }}</span></td>
+                  <td class="text-text2 tabular-nums whitespace-nowrap">{{ c.scheduled_for ? (c.scheduled_for | date: 'EEE dd MMM, HH:mm') : '—' }}</td>
+                  <td class="text-right tabular-nums">{{ c.sent ?? 0 | number }}</td>
+                  <td class="text-right tabular-nums">{{ c.opened ?? 0 | number }}</td>
+                  <td class="text-right whitespace-nowrap">
+                    @if (c.status === 'draft' && canEdit()) {
+                      <button type="button" class="btn btn-secondary btn-sm" (click)="editCampaign(c)">Edit</button>
+                    }
+                    @if ((c.status === 'scheduled' || c.status === 'draft') && canManage()) {
+                      <button type="button" class="btn btn-ghost btn-sm" [disabled]="busy()" (click)="cancel(c)">Cancel</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ── Jobs ─────────────────────────────────────────────────────── -->
+  @if (tab() === 'jobs') {
+    @if (jobs(); as j) {
+      @if (!j.pushConfigured) {
+        <div class="card state error" role="alert">FIREBASE_SERVICE_ACCOUNT_JSON is not set on the backend. Jobs run, but nothing is sent.</div>
+      }
+      <section class="card overflow-hidden" aria-label="Background jobs">
+        <div class="card-toolbar">
+          <h2 class="text-base font-semibold">Background jobs</h2>
+          <button type="button" class="btn btn-ghost" (click)="loadJobs()" [disabled]="jobsLoading()"><app-icon name="refresh" [size]="16" /> Refresh</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table is-compact">
+            <thead><tr><th>Job</th><th>Schedule (IST)</th><th>Health</th><th>Last run</th><th>Result</th><th class="text-right">Fails 24h</th><th></th></tr></thead>
+            <tbody>
+              @for (job of j.jobs; track job.name) {
+                <tr>
+                  <td><span class="font-medium">{{ job.name }}</span><span class="text-text2 text-xs block">{{ job.description }}</span></td>
+                  <td><code>{{ job.schedule }}</code></td>
+                  <td>
+                    @if (job.healthy) { <span class="badge badge-success">healthy</span> }
+                    @else if (job.stale) { <span class="badge badge-danger">not running</span> }
+                    @else { <span class="badge badge-warning">last run failed</span> }
+                  </td>
+                  <td class="text-text2 tabular-nums whitespace-nowrap">{{ job.lastRun ? (job.lastRun.started_at | date: 'dd MMM, HH:mm:ss') : 'never' }}</td>
+                  <td class="text-xs max-w-[22rem] truncate" [title]="job.lastRun?.error || (job.lastRun?.stats | json)">
+                    {{ job.lastRun?.error || (job.lastRun?.stats | json) }}
+                  </td>
+                  <td class="text-right tabular-nums">{{ job.failures24h }}</td>
+                  <td class="text-right whitespace-nowrap">
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="showRuns(job.name)">{{ runsFor() === job.name ? 'Hide' : 'History' }}</button>
+                    @if (canManage()) {
+                      <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="runNow(job.name)">Run now</button>
+                    }
+                  </td>
+                </tr>
+                @if (runsFor() === job.name) {
+                  <tr>
+                    <td colspan="7" class="bg-surface">
+                      <table class="mini-table">
+                        <thead><tr><th>Started</th><th>Status</th><th>Duration</th><th>Stats / error</th></tr></thead>
+                        <tbody>
+                          @for (run of runs(); track run.id) {
+                            <tr>
+                              <td class="tabular-nums">{{ run.started_at | date: 'dd MMM, HH:mm:ss' }}</td>
+                              <td>{{ run.status }}</td>
+                              <td class="tabular-nums">{{ duration(run) }}</td>
+                              <td class="text-xs">{{ run.error || (run.stats | json) }}</td>
+                            </tr>
+                          } @empty {
+                            <tr><td colspan="4" class="text-text2">No runs recorded.</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else {
+      <app-skeleton [count]="5" />
+    }
+  }
+
+  <!-- Row detail + per-parent lookup -->
+  <app-modal [open]="!!selectedRow()" title="Notification" (closed)="closeRow()">
+    @if (selectedRow(); as r) {
+      <div class="flex flex-col gap-4">
+        <div class="rounded-lg border border-border bg-surface p-3">
+          <p class="font-semibold">{{ r.title }}</p>
+          <p class="text-sm">{{ r.body }}</p>
+          <p class="text-xs text-text2 mt-2">{{ r.template_key }} · {{ r.locale }} · {{ r.route || 'no link' }}</p>
+        </div>
+        <p class="text-sm">
+          <span [class]="'badge ' + statusTone(r.status)">{{ r.status }}</span>
+          @if (r.suppress_reason) { {{ suppressLabel(r.suppress_reason) }} }
+          @if (r.error) { <span class="text-danger"> · {{ r.error }}</span> }
+          @if (r.device_count) { · {{ r.device_count }} device(s) }
+        </p>
+
+        @if (userDetail(); as u) {
+          <div>
+            <h3 class="font-semibold text-sm mb-1">{{ u.user.email }}</h3>
+            <p class="text-xs text-text2">
+              Permission: {{ u.user.notif_permission }} · Locale: {{ u.user.locale }} · Last seen:
+              {{ u.user.last_seen_at ? (u.user.last_seen_at | date: 'dd MMM, HH:mm') : 'never' }}
+            </p>
+          </div>
+          <div>
+            <h3 class="font-semibold text-sm mb-1">Devices</h3>
+            @for (d of u.devices; track d.id) {
+              <p class="text-xs">
+                <code>{{ d.token }}</code> {{ d.platform }} {{ d.app_version }} ·
+                @if (d.disabled_at) { <span class="text-danger">disabled ({{ d.disabled_reason }})</span> }
+                @else { active, seen {{ d.last_seen_at | date: 'dd MMM' }} }
+              </p>
+            } @empty { <p class="text-xs text-text2">No device registered: permission not granted or app not opened since the update.</p> }
+          </div>
+          <div>
+            <h3 class="font-semibold text-sm mb-1">Opted out of</h3>
+            <p class="text-xs">
+              @for (p of u.prefs; track p.category) { @if (!p.enabled) { <span class="badge badge-neutral mr-1">{{ categoryLabel[p.category] }}</span> } }
+              @if (!u.prefs.length) { <span class="text-text2">Nothing (defaults: weekly tips are opt-in)</span> }
+            </p>
+          </div>
+          <div>
+            <h3 class="font-semibold text-sm mb-1">Last notifications</h3>
+            <table class="mini-table">
+              <tbody>
+                @for (n of u.notifications.slice(0, 10); track n.id) {
+                  <tr>
+                    <td class="text-xs tabular-nums whitespace-nowrap">{{ n.created_at | date: 'dd MMM' }}</td>
+                    <td class="text-xs">{{ n.title }}</td>
+                    <td class="text-xs">{{ n.status }}{{ n.suppress_reason ? ' · ' + suppressLabel(n.suppress_reason) : '' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <app-skeleton [count]="4" />
+        }
+      </div>
+    }
+  </app-modal>
+
+  <!-- Campaign editor -->
+  <app-modal [open]="!!draft()" [title]="draft()?.id ? 'Edit campaign' : 'New campaign'" (closed)="closeDraft()">
+    @if (draft(); as d) {
+      <div class="flex flex-col gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="flex flex-col gap-1">
+            <span class="field-label">Type</span>
+            <select class="input" [value]="d.category" (change)="patchDraft({ category: $any($event.target).value })">
+              <option value="tips" [selected]="d.category === 'tips'">Weekly tip (opt-in)</option>
+              <option value="updates" [selected]="d.category === 'updates'">Announcement</option>
+              <option value="safety" [selected]="d.category === 'safety'">Recall (bypasses opt-out and quiet hours)</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="field-label">Audience</span>
+            <select class="input" [value]="d.audienceType" (change)="patchDraft({ audienceType: $any($event.target).value })">
+              <option value="all" [selected]="d.audienceType === 'all'">Everyone with push</option>
+              <option value="age_band" [selected]="d.audienceType === 'age_band'">Parents of an age band</option>
+              <option value="inactive" [selected]="d.audienceType === 'inactive'">Inactive parents</option>
+            </select>
+          </label>
+          @if (d.audienceType === 'age_band') {
+            <label class="flex flex-col gap-1">
+              <span class="field-label">Age band</span>
+              <select class="input" [value]="d.ageBand" (change)="patchDraft({ ageBand: $any($event.target).value })">
+                <option value="under_2" [selected]="d.ageBand === 'under_2'">Under 2</option>
+                <option value="2_to_5" [selected]="d.ageBand === '2_to_5'">2–5</option>
+              </select>
+            </label>
+          }
+          @if (d.audienceType === 'inactive') {
+            <label class="flex flex-col gap-1">
+              <span class="field-label">Inactive for at least (days)</span>
+              <input class="input" type="number" min="7" max="365" [value]="d.inactiveDays" (change)="patchDraft({ inactiveDays: +$any($event.target).value })" />
+            </label>
+          }
+        </div>
+        <p class="field-help">Reaches {{ audienceSize() === null ? '…' : (audienceSize() | number) }} parents with a registered device (before opt-outs and the weekly cap).</p>
+
+        @for (l of locales; track l.k) {
+          <fieldset class="flex flex-col gap-2">
+            <legend class="field-label">{{ l.name }}</legend>
+            <input class="input" maxlength="65" placeholder="Title (max 65)" [value]="$any(d)['title' + l.k]"
+              (input)="setText('title', l.k, $any($event.target).value)" />
+            <textarea class="input resize-none" rows="2" maxlength="240" placeholder="Message (max 240)" [value]="$any(d)['body' + l.k]"
+              (input)="setText('body', l.k, $any($event.target).value)"></textarea>
+          </fieldset>
+        }
+        <p class="field-help">Parents without a translation get English. Use fixed, checked wording; never verdict claims without a citation.</p>
+
+        <label class="flex flex-col gap-1">
+          <span class="field-label">Opens (optional in-app path)</span>
+          <input class="input" placeholder="/explore or /product/8901234567890" [value]="d.route" (input)="patchDraft({ route: $any($event.target).value })" />
+        </label>
+
+        @if (canManage()) {
+          <label class="flex flex-col gap-1">
+            <span class="field-label">Send at (your local time)</span>
+            <input class="input" type="datetime-local" [value]="scheduleFor()" (change)="scheduleFor.set($any($event.target).value)" />
+            <span class="field-help">Defaults to next Sunday 10:00 IST. Times in quiet hours are held until 8 am.</span>
+          </label>
+        }
+
+        @if (draftInvalid(); as why) { @if (d.titleEn || d.bodyEn) { <p class="text-sm text-danger">{{ why }}</p> } }
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" class="btn btn-ghost btn-sm mr-auto" [disabled]="busy()" (click)="closeDraft()">Close</button>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy() || !!draftInvalid()" (click)="saveDraft()">Save draft</button>
+          <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy() || !!draftInvalid()" (click)="testSend()">Send test to me</button>
+          @if (canManage()) {
+            <button type="button" class="btn btn-sm" [disabled]="busy() || !!draftInvalid()" (click)="schedule()">Schedule</button>
+          } @else {
+            <span class="text-sm text-text2">Scheduling needs the Manager role.</span>
+          }
+        </div>
+      </div>
+    }
+  </app-modal>
+</div>

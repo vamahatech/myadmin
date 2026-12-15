@@ -1,12 +1,21 @@
 <div class="page">
-  <app-page-header title="Verdict review" description="Every cached verdict with its reason, citation, flags, and additives.">
-    <button type="button" class="btn btn-ghost" (click)="load()" [disabled]="loading()"><app-icon name="refresh" [size]="16" /> Refresh</button>
+  <app-page-header title="Verdict review" description="Every cached verdict with its reason, citation, flags, and additives, plus labels that may be a new recipe.">
+    <div class="segmented" role="tablist" aria-label="Section">
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'verdicts'" (click)="tab.set('verdicts')"><app-icon name="scale" [size]="14" /> Verdicts</button>
+      <button type="button" role="tab" [attr.aria-pressed]="tab() === 'labels'" (click)="tab.set('labels')"><app-icon name="alert-triangle" [size]="14" /> Label changes</button>
+    </div>
+    @if (tab() === 'verdicts') {
+      <button type="button" class="btn btn-ghost" (click)="load()" [disabled]="loading()"><app-icon name="refresh" [size]="16" /> Refresh</button>
+    }
   </app-page-header>
 
   @if (error()) {
     <div class="card state error" role="alert">{{ error() }}</div>
   }
 
+  @if (tab() === 'labels') {
+    <app-label-changes />
+  } @else {
   <section class="card overflow-hidden" aria-label="Cached verdicts">
     <div class="card-toolbar">
       <div class="card-toolbar__group">
@@ -67,6 +76,7 @@
       }
     }
   </section>
+  }
 
   <app-modal [open]="!!selected()" [title]="selected()?.product_name || 'Verdict'" (closed)="close()">
     @if (selected(); as v) {
